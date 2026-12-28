@@ -105,7 +105,7 @@ summary{min-height:48px;padding:12px 0;cursor:pointer;font-weight:800}
 .main>div{display:flex;justify-content:center;padding:0 10px}.main>div+div{margin-top:-34px}
 .hc{flex:0 1 72px;min-width:0;min-height:0;padding:0;border:0;background:none;box-shadow:none;position:relative;border-radius:6px;transition:transform .15s}
 .hc:last-child{flex-shrink:0}.hc svg{width:70px;filter:drop-shadow(-2px 1px 2px #0008)}
-.hc.no{opacity:1}.hc.no svg{filter:brightness(.42) saturate(.6)}.hc.up{transform:translateY(-12px);z-index:2}.hc.up svg{border-radius:7px;box-shadow:0 0 0 3px #fff2b0,0 0 16px 4px #ffc83d}
+.hc.up{transform:translateY(-12px);z-index:2}.hc.up svg{border-radius:7px;box-shadow:0 0 0 3px #fff2b0,0 0 16px 4px #ffc83d}
 button.hc:active{transform:translateY(-8px)}button.hc.up:active{transform:translateY(-12px)}
 .in .main{margin:4px -14px 8px}.in .main .hc,.in .main .hc:last-child{flex-basis:58px}.in .main .hc svg{width:56px}
 .bas{padding:8px 12px 0;min-height:70px;display:grid;gap:6px;align-content:end}.bas .go{min-height:58px}.tip{text-align:center;color:#e8cf97;font-size:16px;line-height:1.2}

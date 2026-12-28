@@ -20,11 +20,11 @@ const late1 = () => { const s = game(); return !!s && ui.ack !== null && s.trick
 
 const ORDRE = ['P', 'T', 'K', 'S', 'X', 'W', 'B', 'F', 'n', 'v', 'j', 'm'];
 const range = h => [...h].sort((a, b) => ORDRE.indexOf(a[0]) - ORDRE.indexOf(b[0]) || valOf(a) - valOf(b));
-// can(c) : carte jouable ou non ; act : action au toucher ; on : cartes levées
-function mainHtml(h, act = '', can = () => true, on = []) {
+// act : action au toucher ; on : cartes levées
+function mainHtml(h, act = '', on = []) {
   const a = range(h), rows = a.length > 8 ? [a.slice(0, Math.ceil(a.length / 2)), a.slice(Math.ceil(a.length / 2))] : [a];
   return `<div class="main" role="group" aria-label="Ma main">${rows.map(r => `<div>${r.map(c => act
-    ? `<button class="hc${on.includes(c) ? ' up' : ''}${can(c) ? '' : ' no'}" data-a="${act}" data-i="${c}" aria-label="${nomCarte(c)}" aria-pressed="${on.includes(c)}" ${can(c) ? '' : 'disabled'}>${carte(c)}</button>`
+    ? `<button class="hc${on.includes(c) ? ' up' : ''}" data-a="${act}" data-i="${c}" aria-label="${nomCarte(c)}" aria-pressed="${on.includes(c)}">${carte(c)}</button>`
     : `<span class="hc" role="img" aria-label="${nomCarte(c)}">${carte(c)}</span>`).join('')}</div>`).join('')}</div>`;
 }
 const EFFET = {
@@ -52,8 +52,8 @@ V.table = () => {
   const verdict = t => t.who ? `${t.who === me ? 'Tu remportes' : nm(t.who) + ' remporte'} le pli${bonus(t) ? `, +${bonus(t)}` : ''}${t.beast === 'W' ? ' grâce à la Baleine' : ''}` : t.beast === 'X' ? 'Le Kraken détruit le pli' : 'La Baleine emporte tout, pli perdu';
   const say = seen ? (last ? 'Dernier pli : ' : '') + verdict(seen)
     : s.ask ? (my ? `${NOM[s.ask.k]} : ${s.ask.k === 'P4' ? 'regarde bien' : 'à toi de choisir'}` : `${nm(s.ask.i)} utilise ${NOM[s.ask.k]}`)
-    : my ? (led ? `À toi ! Couleur demandée : ${SUIT[led][1]}` : s.plays.length ? 'À toi ! Joue ce que tu veux' : 'À toi de lancer le pli') : `${nm(now)} réfléchit…`;
-  const hand = s.hands[me] || [], ok = my && !s.ask ? permises(hand, s.plays) : hand, pick = my && !s.ask && ok.includes(ui.pick) ? ui.pick : '';
+    : my ? (led ? `À toi ! Couleur du pli : ${SUIT[led][1]}` : s.plays.length ? 'À toi ! Joue ce que tu veux' : 'À toi de lancer le pli') : `${nm(now)} réfléchit…`;
+  const hand = s.hands[me] || [], pick = my && !s.ask && hand.includes(ui.pick) ? ui.pick : '';
   const x = s.ask, ask = my && x ? x.k : '';
   const b = raw(me).b + s.a[me], big = (a, d, t, sub = '') => `<button data-a="${a}" data-d="${d}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`;
   const panel = ask === 'P1' ? `<p>Qui commence le pli suivant ?</p><div class="opts">${ps.map(i => `<button data-a="rosie" data-i="${esc(i)}">${nm(i)}</button>`).join('')}</div>`
@@ -70,7 +70,7 @@ V.table = () => {
 ${cartes || (show ? '' : `<p class="mid">Pli ${Math.min(s.tricks.length + 1, cards())} sur ${cards()}</p>`)}</div>
 <div class="moi${my ? ' on' : ''}">${flag(face(me))}<b>Pari ${b}</b><b>Plis ${wonAt(me)}</b>${s.w[me].some(Boolean) ? `<b>+${[10, 20, 20, 30, 40, 0].reduce((a, v, q) => a + v * s.w[me][q], 0)}</b>` : ''}${s.tricks.length && !show ? `<button class="prev" data-a="dernier" aria-pressed="${!!last}">${last ? 'Fermer' : 'Dernier pli'}</button>` : ''}${g.clock && now ? `<span class="sec" id="sec" aria-hidden="true"></span>` : ''}</div>
 <p class="dit" role="status">${say}</p>
-${panel ? `<div class="pan">${panel}</div>` : mainHtml(hand, k ? 'garder' : 'choisir', c => k ? true : ok.includes(c), k ? drop : [pick])}
+${panel ? `<div class="pan">${panel}</div>` : mainHtml(hand, k ? 'garder' : 'choisir', k ? drop : [pick])}
 <div class="bas">${pick && EFFET[pick] || pick && EFFET[pick[0]] && !suitOf(pick) ? `<p class="tip">${EFFET[pick] || EFFET[pick[0]]}</p>` : ''}${panel ? '' : foot}</div></div>`;
 };
 const fresh = {};
@@ -81,7 +81,7 @@ const agir = (s, i) => s.ask ? user(i, s.ask.t, choix(s, i, raw(i).b)) : poser(i
 Object.assign(A, {
   online(i) { write('g', { online: i === '1' }); }, ext(i) { write('g', { ext: i === '1' }); }, clock(i) { write('g', { clock: i === '1' }); },
   choisir(c) { if (ui.pick === c && c !== 'T') A.jouer(); else ui.pick = c; },
-  jouer(as = '') { const s = game(), c = ui.pick; if (!s || late1() || s.ask || s.turn !== me || !permises(s.hands[me], s.plays).includes(c)) return; ui.pick = ''; ui.last = false; poser(me, [c, c === 'T' ? as : '']); },
+  jouer(as = '') { const s = game(), c = ui.pick; if (!s || late1() || s.ask || s.turn !== me || !s.hands[me].includes(c)) return; ui.pick = ''; ui.last = false; poser(me, [c, c === 'T' ? as : '']); },
   garder(c) { const k = game().drawn.length; ui.drop = ui.drop.includes(c) ? ui.drop.filter(x => x !== c) : [...ui.drop, c].slice(-k); },
   jeter() { const s = game(), d = ui.drop; ui.drop = []; user(me, s.ask.t, d); },
   rosie(i) { user(me, game().ask.t, i); },

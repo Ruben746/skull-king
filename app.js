@@ -216,7 +216,7 @@ const options = () => (online() ? (G().started ? '' : pick2('ext', 'Cartes d’e
 const table = f => `<div class="table">${order().filter(i => has(rd(i).b)).map(i => `<span>${flag(face(i))}<b>${nm(i)}</b> ${f(rd(i))}</span>`).join('')}</div>`;
 const avPris = a => seq().some(i => i !== me && avOk(i) && face(i) === a);
 const monAv = () => seq().includes(me) ? face(me) : [ui.av, store.get('avatar'), ...PIRATES.keys()].find(a => PIRATES[a] && !avPris(a));
-const avatars = () => `<div class="avs" role="group" aria-label="Ton avatar">${AVATARS.map((t, a) => `<button type="button" data-a="avatar" data-i="${a}" aria-label="${t}${avPris(a) ? ', déjà pris' : ''}" aria-pressed="${monAv() === a}" ${avPris(a) ? 'disabled' : ''}>${flag(a)}</button>`).join('')}</div>`;
+const avatars = () => `<div class="avs" role="group" aria-label="Ton avatar">${ORDRE_AV.map(a => [AVATARS[a], a]).map(([t, a]) => `<button type="button" data-a="avatar" data-i="${a}" aria-label="${t}${avPris(a) ? ', déjà pris' : ''}" aria-pressed="${monAv() === a}" ${avPris(a) ? 'disabled' : ''}>${flag(a)}</button>`).join('')}</div>`;
 const redo = () => sure('redo', 'Refaire mon pari', 'Toucher encore pour refaire mon pari');
 
 const V = {

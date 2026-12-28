@@ -187,7 +187,7 @@ const step = (a, v, l, lo, hi) => `<div class="step"><button data-a="${a}" data-
 const wheel = (max, no) => `<div class="drum"><div class="wheel" id="wheel" tabindex="0" role="slider" aria-label="Nombre de plis" aria-valuemin="0" aria-valuemax="${max}" data-no="${no}">${Array.from({ length: max + 1 }, (_, i) => `<div class="it${i === no ? ' no' : ''}" data-a="spin" data-i="${i}"><span>${i}</span></div>`).join('')}</div></div>`;
 const names = a => a.length > 1 ? a.slice(0, -1).map(nm).join(', ') + ' et ' + nm(a[a.length - 1]) : a.map(nm).join('');
 // réactions : une fiche à part par joueur, pour ne jamais toucher à ses paris ni à ses cartes
-const REAC = ['😂', '😭', '😡', '😱', '😏', '👏', '🍻', '🏴‍☠️'], REACT = ['Rire', 'Pleurs', 'Colère', 'Choc', 'Malin', 'Bravo', 'Santé', 'À l’abordage'], vues = {};
+const REAC = ['🙂', '🤣', '😭', '😳', '🥳', '😡', '🤬', '🤫', '👀', '🖕🏼'], REACT = ['Sourire', 'Mort de rire', 'Pleurs', 'Gêné', 'Fête', 'Colère', 'Insultes', 'Chut', 'Regard', 'Doigt d’honneur'], vues = {};
 function reactions() {
   if (G() && G().started) seq().forEach(i => {
     const r = D['r-' + i], k = code + i; if (!r || vues[k] === r.t) return;
@@ -201,7 +201,7 @@ function reactions() {
   });
 }
 // à la table, le bouton est à côté de la main ; sur les autres écrans, dans la barre
-const reac = () => `<div class="rz"><button class="rire" data-a="reac" aria-label="Envoyer une réaction" aria-expanded="${!!ui.reac}">🙂</button>${ui.reac ? `<div class="reac">${REAC.map((e, k) => `<button data-a="envoi" data-i="${k}" aria-label="${REACT[k]}">${e}</button>`).join('')}</div>` : ''}</div>`;
+const reac = () => `<div class="rz"><button class="rire" data-a="reac" aria-label="Envoyer une réaction" aria-expanded="${!!ui.reac}"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 4c7 0 12 4.300 12 10s-5 10-12 10c-1.300 0-2.600-.2-3.800-.5L6 27l1.200-5.800C5.200 19.400 4 16.900 4 14 4 8.300 9 4 16 4z"/><path d="M11.500 15.500c2.300 3.400 6.700 3.400 9 0M12.500 10.800v.2M19.500 10.800v.2"/></svg></button>${ui.reac ? `<div class="reac">${REAC.map((e, k) => `<button data-a="envoi" data-i="${k}" aria-label="${REACT[k]}">${e}</button>`).join('')}</div>` : ''}</div>`;
 const bar = (x = reac()) => `<div class="bar"><span>Manche ${G().r + 1}/${rounds().length} · ${pl(cards(), 'carte').replace(' ', '\u00a0')}</span><nav>${x}${btn('menu', 'Réglages', '')}</nav></div>`;
 const link = () => location.origin + location.pathname + '#' + code;
 const invite = () => { const q = qrcode(0, 'M'); q.addData(link()); q.make(); return `<div class="qr" role="img" aria-label="QR code de la partie">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div><p class="code">${code}</p><p class="dim" style="text-align:center;margin-bottom:12px">Scannez le QR code, ou entrez ce code sur la page.</p>${btn('share', 'Envoyer le lien', '')}<p role="status" class="ok" style="min-height:1.5em;text-align:center">${ui.msg}</p>`; };
@@ -331,9 +331,9 @@ function draw() {
   const again = keep && document.getElementById(keep.id);
   if (again) { again.value = keep.v; again.focus({ preventScroll: true }); }
   const id = v + (G() ? G().r : '');
-  if (id !== shown) { if (v === 'bid') { if (online()) bruit('donne'); bruit('tour'); } if (v === 'score') bruit('score'); scrollTo(0, 0); if (shown && !again) app.querySelector('h1').focus({ preventScroll: true }); }
+  if (id !== shown) { if (v === 'bid') bruit('tour'); if (v === 'score') bruit('score'); scrollTo(0, 0); if (shown && !again) app.querySelector('h1').focus({ preventScroll: true }); }
   shown = id;
-  place();
+  place(); distribue();
 }
 
 // en ligne, une manche pas finie est redistribuée dès que le donneur change, sinon les cartes posées n'iraient plus dans l'ordre

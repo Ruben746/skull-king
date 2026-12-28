@@ -47,8 +47,9 @@ input::placeholder{color:#7d5c3f}
 .haut{position:sticky;top:0;z-index:5;padding-left:8px}
 .bar:not(.haut){position:relative;z-index:6}.bar nav{display:flex;align-items:center}
 .rz{position:relative}.rz button{min-height:44px;min-width:44px;padding:4px;background:none;border:0;box-shadow:none;font-size:28px;line-height:1;text-decoration:none!important}
+.rz svg{display:block;margin:auto;color:var(--gold)}
 .moi{position:relative}.moi .rz{position:absolute;right:8px;top:50%;margin-top:-22px;z-index:7}
-.rz .reac{position:absolute;top:100%;right:0;display:grid;grid-template-columns:repeat(4,56px);background:#1d0f08;border:2px solid var(--gold);border-radius:12px;padding:4px;box-shadow:0 6px 18px #000a}.moi .reac{top:auto;bottom:100%}.reac button{min-height:54px;font-size:32px}
+.rz .reac{position:absolute;top:100%;right:0;display:grid;grid-template-columns:repeat(5,50px);background:#1d0f08;border:2px solid var(--gold);border-radius:12px;padding:4px;box-shadow:0 6px 18px #000a}.moi .reac{top:auto;bottom:100%}.reac button{min-height:54px;font-size:32px}
 .bulle{position:fixed;z-index:9;transform:translate(-50%,-50%);font:800 44px/1.2 Alegreya,serif;white-space:nowrap;max-width:94vw;color:var(--cream);text-shadow:0 2px 8px #000;pointer-events:none;animation:bulle 2.5s ease-out forwards}
 @keyframes bulle{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}12%{transform:translate(-50%,-60%) scale(1.25);opacity:1}22%,70%{transform:translate(-50%,-65%) scale(1)}100%{transform:translate(-50%,-130%) scale(1);opacity:0}}
 .bar span{line-height:1.15}.bar nav{white-space:nowrap}.bar nav button{padding:4px 9px}
@@ -106,8 +107,10 @@ summary{min-height:48px;padding:12px 0;cursor:pointer;font-weight:800}
 .t5 .tc,.t6 .tc,.t7 .tc,.t8 .tc{width:clamp(44px,13.5%,62px)}
 .tc img,.hc img,.stock img{display:block;width:100%;height:auto}
 .tc.win{z-index:4}.tc.win img{border-radius:6px;box-shadow:0 0 0 3px #fff2b0,0 0 18px 6px #ffc83d}
-.tc.new{animation:pose .32s ease-out}@keyframes pose{from{transform:translate(-50%,-50%) rotate(var(--r)) scale(1.7);opacity:0}}
-.tc.take{animation:prend .42s ease-in forwards}@keyframes prend{to{left:var(--x,50%);top:var(--y,50%);transform:translate(-50%,-50%) scale(.3);opacity:0}}
+/* une carte part de celui qui la joue ; le gagnant ne s'éclaire qu'une fois la dernière carte posée */
+.tc.new{animation:pose .48s cubic-bezier(.2,.8,.3,1)}@keyframes pose{from{left:var(--sx);top:var(--sy);transform:translate(-50%,-50%) rotate(calc(var(--r) - 40deg)) scale(.45);opacity:0}40%{opacity:1}65%{transform:translate(-50%,-50%) rotate(var(--r)) scale(1.18)}}
+.tapis:has(.new) .win img{animation:lueur .3s .5s backwards}@keyframes lueur{from{box-shadow:none}}.tapis:has(.new):has(.win)~.dit{animation:dit .3s .45s backwards}@keyframes dit{from{opacity:0}}
+.tc.take{animation:prend .6s ease-in forwards}@keyframes prend{to{left:var(--x,50%);top:var(--y,50%);transform:translate(-50%,-50%) scale(.3);opacity:0}}
 .mid{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);color:var(--cream);font:400 28px/1 var(--T);white-space:nowrap;text-shadow:0 2px 6px #000}
 
 .moi{display:flex;align-items:center;justify-content:center;gap:8px 12px;color:var(--cream);font-size:18px;padding:4px 56px;min-height:46px}.moi .flag{width:36px;height:36px}.moi b{white-space:nowrap}.moi b:nth-of-type(3){color:var(--gold)}

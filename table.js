@@ -51,7 +51,7 @@ V.table = () => {
   const cartes = (last ? last.plays : plays).map((p, k) => {
     const id = rkey(g.r) + ':' + (last ? 'l' : old) + ':' + p.i; if (!fresh[id]) { fresh[id] = T; if (!last) bruitCarte(p.c, p.as); }
     const age = T - fresh[id], win = (show || last) && (show || last).win === k;
-    return `<div class="tc${win ? ' win' : ''}${show && ui.take ? ' take' : ''}${age < 400 && !last ? ' new' : ''}" style="${pos(p.i, 20, 20)};--r:${(ps.indexOf(p.i) * 37 + k * 11) % 17 - 8}deg;${show && ui.take && show.who ? pos(show.who, 42, 42).replace('left', '--x').replace('top', '--y') : ''}" role="img" aria-label="${nm(p.i)} : ${nomCarte(p.c, p.as)}">${carte(p.c, p.as)}</div>`;
+    return `<div class="tc${win ? ' win' : ''}${show && ui.take ? ' take' : ''}${age < 500 && !last ? ' new' : ''}" style="${pos(p.i, 20, 20)};${(p.i === me ? pos(me, 0, 62) : pos(p.i, 38, 40)).replace('left', '--sx').replace('top', '--sy')};--r:${(ps.indexOf(p.i) * 37 + k * 11) % 17 - 8}deg;${show && ui.take && show.who ? pos(show.who, 42, 42).replace('left', '--x').replace('top', '--y') : ''}" role="img" aria-label="${nm(p.i)} : ${nomCarte(p.c, p.as)}">${carte(p.c, p.as)}</div>`;
   }).join('');
   const seen = show || last, bonus = t => [10, 20, 20, 30, 40, 0].reduce((a, v, k) => a + v * t.w[k], 0);
   const verdict = t => t.who ? `${t.who === me ? 'Tu remportes' : nm(t.who) + ' remporte'} le pli${bonus(t) ? `, +${bonus(t)}` : ''}${t.beast === 'W' ? ' grâce à la Baleine' : ''}` : t.beast === 'X' ? 'Le Kraken détruit le pli' : 'La Baleine emporte tout, pli perdu';
@@ -94,6 +94,19 @@ Object.assign(A, {
   dernier() { ui.last = !ui.last; }
 });
 
+/* Donne : les cartes arrivent une à une du paquet. Si l'écran se redessine entre-temps, l'animation reprend où elle en était. */
+let donneK = '', donneT = 0;
+function distribue() {
+  const g = G(), k = online() && g.started ? code + g.game + ':' + rkey(g.r) : '';
+  if (k !== donneK) { donneK = k; donneT = performance.now(); if (k) bruit('donne'); }
+  const cs = k ? [...app.querySelectorAll('.in .main .hc')] : [], e = performance.now() - donneT, pas = Math.min(120, 1200 / cs.length) * TEMPO, d = 450 * TEMPO;
+  if (!cs.length || e > pas * cs.length + d || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  cs.map(c => c.getBoundingClientRect()).forEach((r, n) => {
+    const x = innerWidth / 2 - r.x - r.width / 2;
+    cs[n].animate([{ transform: `translate(${x}px,-180px) rotate(-140deg) scale(.5)`, opacity: 0 }, { opacity: 1, offset: .35 }, { transform: 'none' }], { duration: d, delay: n * pas, fill: 'backwards', easing: 'cubic-bezier(.2,.8,.3,1)' }).currentTime = e;
+  });
+}
+
 /* Rythme : chaque pli fini reste affiché, puis part chez le gagnant. Ensuite seulement on continue. */
 let showT = 0, showK = '', playT = 0, t0 = 0, tk = '';
 function rythme() {
@@ -106,7 +119,7 @@ function rythme() {
   const k = rkey(G().r) + ui.ack + ui.take + (s.tricks.length > ui.ack);
   if (s.tricks.length > ui.ack && showK !== k) {
     showK = k; clearTimeout(showT);
-    showT = setTimeout(() => { if (ui.take) { ui.take = false; ui.ack++; } else { ui.take = true; const t = s.tricks[ui.ack]; bruit(t && t.who === me ? 'gagne' : 'ramasse'); } draw(); }, (ui.take ? 420 : 1900) * TEMPO);
+    showT = setTimeout(() => { if (ui.take) { ui.take = false; ui.ack++; } else { ui.take = true; const t = s.tricks[ui.ack]; bruit(t && t.who === me ? 'gagne' : 'ramasse'); } draw(); }, (ui.take ? 600 : 2300) * TEMPO);
   }
   clearTimeout(playT);
   if (s.done || s.tricks.length > ui.ack) return;
@@ -114,7 +127,7 @@ function rythme() {
   if (key2 !== tk) { tk = key2; t0 = Date.now(); if (i === me) { bruit('tour'); if (navigator.vibrate) navigator.vibrate(40); } }
   // le téléphone du 1er vrai joueur fait jouer les bots ; s'il dort, un autre prend le relais
   const rang = seq().filter(q => !P(q).bot).indexOf(me), bot = P(i) && P(i).bot;
-  const at = bot ? (900 + rang * 6000) * TEMPO : !G().clock ? 0 : i === me ? CHRONO * 1000 : (CHRONO + 4 + rang * 4) * 1000;
+  const at = bot ? (1300 + rang * 6000) * TEMPO : !G().clock ? 0 : i === me ? CHRONO * 1000 : (CHRONO + 4 + rang * 4) * 1000;
   if (at) playT = setTimeout(() => { const n = game(); if (n && !n.done && actor(n) === i && !late1()) agir(n, i); }, Math.max(50, t0 + at - Date.now()));
 }
 setInterval(() => { const e = document.getElementById('sec'); if (e) e.textContent = Math.max(0, Math.ceil(CHRONO - (Date.now() - t0) / 1000)) + ' s'; }, 250);

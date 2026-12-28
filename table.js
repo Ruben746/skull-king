@@ -3,7 +3,7 @@
    Chaque joueur écrit seulement ses cartes posées (p) et ses choix (pw) dans sa fiche ; jeu.js retrouve tout le reste.
    shortcut: les cartes de tous se déduisent de la graine partagée, un joueur qui fouille le code peut tricher ; à revoir si on joue avec des inconnus */
 const online = () => !!(G() && G().online);
-const tirage = () => ({ players: seq(), c: cards(), ext: !!G().ext, seed: G().seed + '|' + G().game + '|' + rkey(G().r) });
+const tirage = () => ({ players: seq(), c: cards(), ext: !!G().ext, libre: !G().follow, seed: G().seed + '|' + G().game + '|' + rkey(G().r) });
 const main0 = () => donne(tirage()).hands[me] || [];
 let memo = {};
 // où en est la manche, ou null tant que tout le monde n'a pas parié (ou si elle est déjà archivée)
@@ -55,7 +55,7 @@ V.table = () => {
   const verdict = t => t.who ? `${t.who === me ? 'Tu remportes' : nm(t.who) + ' remporte'} le pli${bonus(t) ? `, +${bonus(t)}` : ''}${t.beast === 'W' ? ' grâce à la Baleine' : ''}` : t.beast === 'X' ? 'Le Kraken détruit le pli' : 'La Baleine emporte tout, pli perdu';
   const say = seen ? (last ? 'Dernier pli : ' : '') + verdict(seen)
     : s.ask ? (my ? `${NOM[s.ask.k]} : ${s.ask.k === 'P4' ? 'regarde bien' : 'à toi de choisir'}` : `${nm(s.ask.i)} utilise ${NOM[s.ask.k]}`)
-    : my ? (led ? `À toi ! Couleur ${g.follow ? 'demandée' : 'du pli'} : ${SUIT[led]}` : s.plays.length ? 'À toi ! Joue ce que tu veux' : 'À toi de lancer le pli') : `${nm(now)} réfléchit…`;
+    : my ? (led && g.follow ? `À toi ! Couleur demandée : ${SUIT[led]}` : s.plays.length ? 'À toi ! Joue ce que tu veux' : 'À toi de lancer le pli') : `${nm(now)} réfléchit…`;
   const hand = s.hands[me] || [], ok = my && !s.ask ? permises(hand, s.plays, g.follow) : hand, pick = my && !s.ask && ok.includes(ui.pick) ? ui.pick : '';
   const x = s.ask, ask = my && x ? x.k : '';
   const b = raw(me).b + s.a[me], big = (a, d, t, sub = '') => `<button data-a="${a}" data-d="${d}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`;
@@ -82,7 +82,7 @@ const poser = (i, [c, as]) => put({ p: [...(raw(i).p || []), [c, as]] }, i);
 const user = (i, t, v) => put({ pw: { ...raw(i).pw, [t]: v } }, i);
 const agir = (s, i) => s.ask ? user(i, s.ask.t, choix(s, i, raw(i).b)) : poser(i, coup(s, i, raw(i).b, G().follow));
 Object.assign(A, {
-  online(i) { write('g', { online: i === '1' }); }, ext(i) { write('g', { ext: i === '1' }); }, follow(i) { write('g', { follow: i === '1' }); }, clock(i) { write('g', { clock: i === '1' }); },
+  online(i) { write('g', { online: i === '1' }); }, ext(i) { write('g', { ext: i === '1' }); }, follow(i) { if (!game()) write('g', { follow: i === '1' }); }, clock(i) { write('g', { clock: i === '1' }); },
   choisir(c) { if (ui.pick === c && c !== 'T') A.jouer(); else ui.pick = c; },
   jouer(as = '') { const s = game(), c = ui.pick; if (!s || late1() || s.ask || s.turn !== me || !permises(s.hands[me], s.plays, G().follow).includes(c)) return; ui.pick = ''; ui.last = false; poser(me, [c, c === 'T' ? as : '']); },
   garder(c) { const k = game().drawn.length; ui.drop = ui.drop.includes(c) ? ui.drop.filter(x => x !== c) : [...ui.drop, c].slice(-k); },

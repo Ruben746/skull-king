@@ -20,25 +20,25 @@ function melange(cards, seed) {
   return a;
 }
 
-// couleur du pli : la 1re carte qui n'est pas une fuite décide. Une carte d'une autre couleur (hors noir) perd toujours
+// couleur du pli : la 1re carte qui n'est pas une fuite décide (sert seulement quand il faut suivre la couleur)
 const demande = plays => { const p = plays.find(x => kind(x.c, x.as) !== 'E'); return p ? suitOf(p.c) : ''; };
 // cartes jouables : toutes, sauf si la partie oblige à suivre la couleur (les spéciales restent permises)
 const permises = (hand, plays, suivre) => { const d = suivre && demande(plays); return d && hand.some(c => suitOf(c) === d) ? hand.filter(c => !suitOf(c) || suitOf(c) === d) : hand; };
 
-// qui gagne sans monstre : renvoie la place dans plays
-function meilleur(plays) {
+// qui gagne sans monstre : renvoie la place dans plays. libre : le plus gros numéro gagne, toutes couleurs confondues (égalité : le 1er posé)
+function meilleur(plays, libre) {
   const ks = plays.map(p => kind(p.c, p.as)), at = k => ks.indexOf(k);
   if (at('S') >= 0 && at('K') >= 0) return at('S');
   for (const k of ['K', 'P', 'S']) if (at(k) >= 0) return at(k);
   const first = at('N'); if (first < 0) return 0;
-  const led = suitOf(plays[first].c), force = p => { const s = suitOf(p.c); return s === 'n' ? 100 + valOf(p.c) : s === led ? valOf(p.c) : 0; };
+  const led = suitOf(plays[first].c), force = p => { const s = suitOf(p.c); return s === 'n' ? 100 + valOf(p.c) : libre || s === led ? valOf(p.c) : 0; };
   return plays.reduce((b, p, k) => force(p) > force(plays[b]) ? k : b, first);
 }
 /* win = place du gagnant (-1 : pli détruit), next = qui commence ensuite, w = bonus gagnés (ordre de BONUS), allies = butins */
-function juge(plays) {
+function juge(plays, libre) {
   const ks = plays.map(p => kind(p.c, p.as)), x = ks.indexOf('X'), b = ks.indexOf('W');
   const beast = x < 0 && b < 0 ? '' : x > b ? 'X' : 'W', w = [0, 0, 0, 0, 0, 0], count = f => plays.filter(f).length;
-  let win = meilleur(plays);
+  let win = meilleur(plays, libre);
   if (beast === 'X') return { win: -1, next: plays[win].i, beast, w, allies: [] };
   if (beast === 'W') {
     win = plays.reduce((m, p, k) => ks[k] === 'N' && (m < 0 || valOf(p.c) > valOf(plays[m].c)) ? k : m, -1);
@@ -61,7 +61,7 @@ function donne({ players, c, ext, seed }) {
 }
 /* raw(i) = { b: pari, p: [[carte, as], …], pw: { n° du pli: choix du pouvoir, h: Harry } }
    Renvoie où en est la manche : turn (qui joue), ask (qui doit utiliser son pouvoir), ou done + res. */
-function rejoue({ players, lead, c, ext, seed, powers, raw }) {
+function rejoue({ players, lead, c, ext, seed, powers, libre, raw }) {
   const { hands, stock } = donne({ players, c, ext, seed }), z = v => Object.fromEntries(players.map(i => [i, v()]));
   const s = { hands, stock, tricks: [], plays: [], lead, turn: '', ask: null, won: z(() => 0), w: z(() => [0, 0, 0, 0, 0, 0]), a: z(() => 0), done: false, res: null, bet: null };
   const allies = []; let harry = '';
@@ -73,7 +73,7 @@ function rejoue({ players, lead, c, ext, seed, powers, raw }) {
       if (!q || !hands[i].includes(q[0])) { s.turn = i; return s; }
       hands[i] = hands[i].filter(x => x !== q[0]); s.plays.push({ i, c: q[0], as: q[1] || '' });
     }
-    const j = juge(s.plays), who = j.win < 0 ? '' : s.plays[j.win].i, card = who && s.plays[j.win].c;
+    const j = juge(s.plays, libre), who = j.win < 0 ? '' : s.plays[j.win].i, card = who && s.plays[j.win].c;
     s.tricks.push({ ...j, who, plays: s.plays }); s.plays = []; s.lead = j.next;
     if (!who) continue;
     s.won[who]++; j.w.forEach((n, k) => { s.w[who][k] += n; }); allies.push(...j.allies);
@@ -106,7 +106,7 @@ const force = (c, as) => ({ N: suitOf(c) === 'n' ? 14 + valOf(c) : valOf(c), E: 
 function coup(s, i, b, suivre) {
   const need = b - s.won[i], end = s.plays.length === Object.keys(s.hands).length - 1;
   const opts = permises(s.hands[i], s.plays, suivre).flatMap(c => c === 'T' ? [[c, 'p'], [c, 'e']] : [[c, '']]).sort((x, y) => force(...x) - force(...y) || (x[0] < y[0] ? -1 : 1));
-  const wins = opts.filter(([c, as]) => { const all = [...s.plays, { i, c, as }]; return juge(all).win === all.length - 1; }), lose = opts.filter(o => !wins.includes(o));
+  const wins = opts.filter(([c, as]) => { const all = [...s.plays, { i, c, as }]; return juge(all, !suivre).win === all.length - 1; }), lose = opts.filter(o => !wins.includes(o));
   if (need > 0) return wins.length ? wins[end ? 0 : wins.length - 1] : opts[0];
   return lose.length ? lose[lose.length - 1] : opts[0];
 }

@@ -200,7 +200,9 @@ function reactions() {
     document.body.append(b); setTimeout(() => b.remove(), 2600);
   });
 }
-const bar = (x = '') => `<div class="bar"><span>Manche ${G().r + 1}/${rounds().length} · ${pl(cards(), 'carte').replace(' ', '\u00a0')}</span><nav>${x}${btn('menu', 'Réglages', '')}<button class="rire" data-a="reac" aria-label="Envoyer une réaction" aria-expanded="${!!ui.reac}">🙂</button></nav>${ui.reac ? `<div class="reac">${REAC.map((e, k) => `<button data-a="envoi" data-i="${k}" aria-label="${REACT[k]}">${e}</button>`).join('')}</div>` : ''}</div>`;
+// à la table, le bouton est à côté de la main ; sur les autres écrans, dans la barre
+const reac = () => `<div class="rz"><button class="rire" data-a="reac" aria-label="Envoyer une réaction" aria-expanded="${!!ui.reac}">🙂</button>${ui.reac ? `<div class="reac">${REAC.map((e, k) => `<button data-a="envoi" data-i="${k}" aria-label="${REACT[k]}">${e}</button>`).join('')}</div>` : ''}</div>`;
+const bar = (x = reac()) => `<div class="bar"><span>Manche ${G().r + 1}/${rounds().length} · ${pl(cards(), 'carte').replace(' ', '\u00a0')}</span><nav>${x}${btn('menu', 'Réglages', '')}</nav></div>`;
 const link = () => location.origin + location.pathname + '#' + code;
 const invite = () => { const q = qrcode(0, 'M'); q.addData(link()); q.make(); return `<div class="qr" role="img" aria-label="QR code de la partie">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div><p class="code">${code}</p><p class="dim" style="text-align:center;margin-bottom:12px">Scannez le QR code, ou entrez ce code sur la page.</p>${btn('share', 'Envoyer le lien', '')}<p role="status" class="ok" style="min-height:1.5em;text-align:center">${ui.msg}</p>`; };
 const secret = () => `<button class="secret" data-a="show" aria-pressed="${ui.show}">${ui.show ? `<span class="num">${rd(me).b}</span>Toucher pour cacher` : 'Voir mon pari en secret'}</button>`;

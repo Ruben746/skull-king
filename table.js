@@ -73,7 +73,7 @@ V.table = () => {
   return bar(s.tricks.length && !show ? `<button class="prev" data-a="dernier" aria-pressed="${!!last}">${last ? 'Fermer' : 'Dernier pli'}</button>` : '') + `<div class="jeu"><h1 tabindex="-1" class="vh">Table de jeu</h1>
 <div class="tapis t${n}"><div class="bois"></div>${ps.filter(i => i !== me).map(i => `<div data-j="${esc(i)}" class="seat2${i === now ? ' on' : ''}" style="${pos(i, 38, 40)}">${flag(face(i))}<b>${nm(i)}</b><small>${pari(i)}</small></div>`).join('')}
 ${cartes || (show ? '' : `<p class="mid">Pli ${Math.min(s.tricks.length + 1, cards())} sur ${cards()}</p>`)}</div>
-<div data-j="${esc(me)}" class="moi${my ? ' on' : ''}">${flag(face(me))}<b>Pari ${b}</b><b>Plis ${wonAt(me)}</b>${s.w[me].some(Boolean) ? `<b>+${[10, 20, 20, 30, 40, 0].reduce((a, v, q) => a + v * s.w[me][q], 0)}</b>` : ''}${g.clock && now ? `<span class="sec" id="sec" aria-hidden="true"></span>` : ''}</div>
+<div data-j="${esc(me)}" class="moi${my ? ' on' : ''}">${flag(face(me))}<b>Pari ${b}</b><b>Plis ${wonAt(me)}</b>${s.w[me].some(Boolean) ? `<b>+${[10, 20, 20, 30, 40, 0].reduce((a, v, q) => a + v * s.w[me][q], 0)}</b>` : ''}${g.clock && now ? `<span class="sec" id="sec" aria-hidden="true"></span>` : ''}${reac()}</div>
 <p class="dit" role="status">${say}</p>
 ${panel ? `<div class="pan">${panel}</div>${ask === 'P5' && hand.length ? mainHtml(hand) : ''}` : mainHtml(hand, k ? 'garder' : 'choisir', k ? drop : [pick], ok)}
 <div class="bas">${pick && effet(pick) ? `<p class="tip">${effet(pick)}</p>` : ''}${panel ? '' : foot}</div></div>`;

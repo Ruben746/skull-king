@@ -159,7 +159,7 @@ function bots() {
     const o = order(), no = t === o[o.length - 1] ? c - sum(o.filter(i => i !== t), i => rd(i).b) : -1;
     let b = online() ? mise(donne(tirage()).hands[t], s.length, no) : Math.min(c, dice(Math.ceil(c / s.length) + 1)); if (b === no) b = b ? b - 1 : 1;
     put({ b }, t);
-  }, online() ? 800 * TEMPO : 1500);
+  }, online() ? 1400 * TEMPO : 1500);
   // une fois les vrais plis entrés, ils se partagent ce qui reste
   else if (!online() && !t && men.every(i => rd(i).ok) && fake.some(i => !rd(i).ok)) botTimer = setTimeout(() => {
     let left = Math.max(0, c - sum(men, i => rd(i).n));
@@ -197,7 +197,7 @@ function reactions() {
     const f = app.querySelector(`[data-j="${CSS.escape(i)}"] .flag`), c = f && f.getBoundingClientRect(), b = document.createElement('div');
     b.className = 'bulle'; b.setAttribute('role', 'status'); b.textContent = (c ? '' : ((P(i) || {}).name || 'Joueur') + ' ') + REAC[+r.e];
     b.style.left = c ? c.left + c.width / 2 + 'px' : '50%'; b.style.top = c ? c.top + c.height / 2 + 'px' : '110px';
-    document.body.append(b); setTimeout(() => b.remove(), 2600);
+    document.body.append(b); setTimeout(() => b.remove(), 4600);
   });
 }
 // à la table, le bouton est à côté de la main ; sur les autres écrans, dans la barre

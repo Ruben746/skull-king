@@ -47,7 +47,9 @@ async function push(n) {
   }
 }
 const pushAll = () => net.forEach((_, n) => push(n));
-function write(id, patch) { D[id] = { ...D[id], ...patch, t: (D[id] ? D[id].t : 0) + 1 }; persist(); pushAll(); draw(); }
+// les derniers réglages utilisés sur ce téléphone servent à la prochaine partie créée ici
+const REGLES = ['online', 'ext', 'follow', 'clock', 'open', 'powers', 'mode'];
+function write(id, patch) { D[id] = { ...D[id], ...patch, t: (D[id] ? D[id].t : 0) + 1 }; if (id === 'g') store.set('regles', Object.fromEntries(REGLES.map(k => [k, D.g[k]]))); persist(); pushAll(); draw(); }
 
 async function open(c) {
   net.forEach(x => x.mq.end(true)); net.length = 0;
@@ -181,10 +183,11 @@ const invite = () => { const q = qrcode(0, 'M'); q.addData(link()); q.make(); re
 const secret = () => `<button class="secret" data-a="show" aria-pressed="${ui.show}">${ui.show ? `<span class="num">${rd(me).b}</span>Toucher pour cacher` : 'Voir mon pari en secret'}</button>`;
 // réglage de la partie : paris masqués (par défaut) jusqu'aux scores, ou visibles dès qu'ils sont posés
 const openBids = () => !!G().open;
-const pick2 = (a, title, on, no, yes) => `<h2>${title}</h2><div class="pick">${[no, yes].map((t, k) => `<button data-a="${a}" data-i="${k}" aria-pressed="${on === !!k}"><b>${t[0]}</b><small>${t[1]}</small></button>`).join('')}</div>`;
+// yes1 : le choix « oui » est le plus proche du livret officiel, il passe en premier
+const pick2 = (a, title, on, no, yes, yes1) => `<h2>${title}</h2><div class="pick">${(yes1 ? [1, 0] : [0, 1]).map(k => [[no, yes][k], k]).map(([t, k]) => `<button data-a="${a}" data-i="${k}" aria-pressed="${on === !!k}"><b>${t[0]}</b><small>${t[1]}</small></button>`).join('')}</div>`;
 const mode = () => pick2('online', 'Façon de jouer', online(), ['Avec vos cartes', 'l’app compte les paris et les points'], ['En ligne', 'l’app distribue, tout se joue ici']);
 // en ligne, ce qui change les cartes se règle avant de commencer ; suivre la couleur, tant que les cartes ne sont pas en jeu
-const options = () => (online() ? (G().started ? '' : pick2('ext', 'Cartes d’extension', !!G().ext, ['Sans', '70 cartes'], ['Avec', 'Kraken, Baleine blanche et 2 Butins'])) + (game() ? '' : pick2('follow', 'Suivre la couleur', !!G().follow, ['Libre', 'le plus gros numéro gagne, le noir coupe'], ['Obligatoire', 'règle officielle, si tu as la couleur'])) + pick2('clock', 'Temps pour jouer', !!G().clock, ['Libre', 'on attend chacun'], ['30 secondes', 'ensuite une carte est jouée à ta place']) : '') + pick2('open', 'Paris des joueurs', openBids(), ['Masqués', 'révélés à la fin de la manche'], ['Visibles', 'dès que chacun a parié']) + (online() && G().started ? '' : pick2('powers', 'Pouvoirs des pirates', !!G().powers, ['Sans', 'le pari ne bouge plus'], ['Avec', online() ? 'les 5 pirates ont le leur' : 'Harry le Géant change son pari de 1']));
+const options = () => (online() ? (G().started ? '' : pick2('ext', 'Cartes d’extension', !!G().ext, ['Sans', '70 cartes'], ['Avec', 'Kraken, Baleine blanche et 2 Butins'])) + (game() ? '' : pick2('follow', 'Suivre la couleur', !!G().follow, ['Libre', 'le plus gros numéro gagne, le noir coupe'], ['Obligatoire', 'règle officielle, si tu as la couleur'], true)) + pick2('clock', 'Temps pour jouer', !!G().clock, ['Libre', 'on attend chacun'], ['30 secondes', 'ensuite une carte est jouée à ta place']) : '') + pick2('open', 'Paris des joueurs', openBids(), ['Masqués', 'révélés à la fin de la manche'], ['Visibles', 'dès que chacun a parié'], true) + (online() && G().started ? '' : pick2('powers', 'Pouvoirs des pirates', !!G().powers, ['Sans', 'le pari ne bouge plus'], ['Avec', online() ? 'les 5 pirates ont le leur' : 'Harry le Géant change son pari de 1']));
 const table = f => `<div class="table">${order().filter(i => has(rd(i).b)).map(i => `<span>${flag(face(i))}<b>${nm(i)}</b> ${f(rd(i))}</span>`).join('')}</div>`;
 const redo = () => sure('redo', 'Refaire mon pari', 'Toucher encore pour refaire mon pari');
 
@@ -206,7 +209,7 @@ const V = {
 ${s.length < 8 ? btn('bot', online() ? 'Ajouter un joueur robot' : 'Ajouter un faux joueur pour tester', 'txt') : ''}
 <h2>Premier donneur</h2><div class="pick">${s.map((i, k) => `<button data-a="first" data-i="${k}" aria-pressed="${f === k}">${nm(i)}</button>`).join('')}</div>
 ${options()}
-<h2>Format</h2><div class="pick">${[4, 0, 1, 2, 3].map(i => `<button data-a="mode" data-i="${i}" aria-pressed="${g.mode === i}"><b>${MODES[i][0]}</b><small>${MODES[i][1]}</small></button>`).join('')}</div>
+<h2>Format</h2><div class="pick">${[0, 1, 2, 3, 4].map(i => `<button data-a="mode" data-i="${i}" aria-pressed="${g.mode === i}"><b>${MODES[i][0]}</b><small>${MODES[i][1]}</small></button>`).join('')}</div>
 <div class="foot">${btn('start', s.length < 2 ? 'En attente d’un 2e joueur' : `Commencer à ${s.length}`, 'go', s.length < 2 ? 'disabled' : '')}${btn('leave', 'Quitter', 'txt')}</div></div>`;
   },
   bid: () => {
@@ -307,7 +310,7 @@ function draw() {
 const neuve = r => { const g = G(); return online() && !(g.res && g.res[rkey(r)]) ? { tries: { ...g.tries, [r]: (g.tries[r] || 0) + 1 } } : {}; };
 const twice = (a, f) => { if (ui.sure === a) { ui.sure = ''; f(); } else ui.sure = a; };
 const A = {
-  create() { const c = rnd(8); open(c).then(() => write('g', { started: false, seq: [], out: [], mode: 4, first: 0, r: 0, tries: {}, game: 1 })); },
+  create() { const c = rnd(8); open(c).then(() => write('g', { started: false, seq: [], out: [], mode: 4, ...store.get('regles'), first: 0, r: 0, tries: {}, game: 1 })); },
   resume() { open(store.get('last')); },
   leave() { net.forEach(x => x.mq.end()); net.length = 0; code = ''; me = ''; D = {}; resetUi(); history.replaceState(null, '', location.pathname); },
   claim(i) { me = i; persist(); },

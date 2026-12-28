@@ -1,10 +1,15 @@
 'use strict';
 /* Un téléphone par joueur, sans serveur à nous.
    Chaque joueur écrit sa fiche (p-<id>), tout le monde partage la fiche de partie (g).
-   Les fiches passent, chiffrées avec le code de la partie, par 2 relais MQTT publics.
+   Les fiches passent, chiffrées avec le code de la partie, par des relais MQTT publics.
    Tout l'affichage se déduit de ces fiches : aucun téléphone n'est indispensable. */
 const app = document.getElementById('app');
-const BROKERS = window.SK_BROKERS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const BROKERS = window.SK_BROKERS || [
+  // port 443 : passe aussi sur les réseaux qui bloquent les autres ports
+  ['wss://public.cloud.shiftr.io:443', { protocolVersion: 4, username: 'public', password: 'public' }],
+  ['wss://broker.emqx.io:8084/mqtt', {}],
+  ['wss://broker.hivemq.com:8884/mqtt', {}]
+];
 const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => ABC[x % ABC.length]).join('');
 const store = {
@@ -51,8 +56,8 @@ async function open(c) {
   topic = 'skullparis/' + Array.from((await sha('salon:' + c)).slice(0, 12), x => x.toString(16).padStart(2, '0')).join('');
   key = await crypto.subtle.importKey('raw', await sha('cle:' + c), 'AES-GCM', false, ['encrypt', 'decrypt']);
   if (location.hash.slice(1) !== c) history.replaceState(null, '', '#' + c);
-  BROKERS.forEach((url, n) => {
-    const mq = mqtt.connect(url, { protocolVersion: 5, clean: true, reconnectPeriod: 2500, connectTimeout: 8000, keepalive: 25, clientId: 'sk' + rnd(14) });
+  BROKERS.forEach(([url, opts], n) => {
+    const mq = mqtt.connect(url, { protocolVersion: 5, clean: true, reconnectPeriod: 2500, connectTimeout: 12000, keepalive: 25, clientId: 'sk' + rnd(14), ...opts });
     const x = net[n] = { mq, seen: {}, ready: false };
     mq.on('connect', () => {
       x.seen = {}; x.ready = false;

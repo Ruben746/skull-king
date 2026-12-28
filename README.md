@@ -2,7 +2,7 @@
 
 Paris secrets pour vos parties de Skull King, un téléphone par joueur : https://ruben746.github.io/skull-king/
 
-Site statique, sans serveur. Les téléphones se synchronisent par 2 relais MQTT publics (EMQX et HiveMQ), en messages chiffrés avec le code de la partie.
+Site statique, sans serveur. Les téléphones se synchronisent par des relais MQTT publics (shiftr.io, EMQX et HiveMQ), en messages chiffrés avec le code de la partie.
 
 - `app.js` : règles, écrans et synchronisation
 - `art.js` : dessins (pirates et cartes)

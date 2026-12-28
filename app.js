@@ -325,5 +325,16 @@ document.addEventListener('visibilitychange', () => {
 });
 addEventListener('hashchange', () => { const c = location.hash.slice(1).toUpperCase(); if (c && c !== code) open(c); });
 
+// une version plus récente est en ligne : on recharge tout seul, la partie est gardée
+const mine = +((document.querySelector('script[src^="app.js"]').src.match(/v=(\d+)/) || [])[1] || 0);
+const fresher = async () => {
+  try {
+    const t = await (await fetch(location.pathname, { cache: 'no-store' })).text(), v = +((t.match(/app\.js\?v=(\d+)/) || [])[1] || 0);
+    if (v > mine && sessionStorage.getItem('sk-v') !== String(v)) { sessionStorage.setItem('sk-v', v); location.replace(location.pathname + '?v=' + v + location.hash); }
+  } catch (e) {}
+};
+fresher();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fresher(); });
+
 const from = location.hash.slice(1).toUpperCase();
 if (/^[A-Z0-9]{8}$/.test(from)) open(from); else draw();

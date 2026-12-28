@@ -32,10 +32,11 @@ function mainHtml(h, act = '', on = [], ok = h) {
 }
 const EFFET = {
   P1: 'S’il gagne, tu choisis qui commence le pli suivant.', P2: 'S’il gagne, tu pioches 2 cartes et tu en jettes 2.', P3: 'S’il gagne, tu paries 0, 10 ou 20 points.',
-  P4: 'S’il gagne, tu vois les cartes non distribuées.', P5: 'S’il gagne, tu pourras changer ton pari de 1.', T: 'Pirate ou fuite, à toi de voir.',
+  P4: 'S’il gagne, tu vois les cartes non distribuées.', P5: 'S’il gagne, tu peux changer ton pari de 1.', T: 'Pirate ou fuite, à toi de voir.',
   K: 'Bat tout, sauf les sirènes.', S: 'Bat le Skull King, perd contre les pirates.', F: 'Perd contre tout.', B: 'Alliance avec celui qui gagne : +20 chacun si vos 2 paris sont tenus.',
   X: 'Détruit le pli, personne ne le gagne.', W: 'Annule les cartes spéciales : le plus haut numéro gagne.'
 };
+const effet = c => c[0] === 'P' && !G().powers ? 'Bat tout, sauf le Skull King.' : EFFET[c] || !suitOf(c) && EFFET[c[0]] || '';
 const CHRONO = 30, TEMPO = window.SK_TEMPO || 1; // TEMPO : accélère les tests
 const actor = s => s.ask ? s.ask.i : s.turn;
 
@@ -62,7 +63,7 @@ V.table = () => {
   const panel = ask === 'P1' ? `<p>Qui commence le pli suivant ?</p><div class="opts">${ps.map(i => `<button data-a="rosie" data-i="${esc(i)}">${nm(i)}</button>`).join('')}</div>`
     : ask === 'P3' ? `<p>Combien paries-tu que ton pari sera tenu ? (${wonAt(me)} sur ${b})</p><div class="opts">${[0, 10, 20].map(v => big('pouvoir', v, v ? '±' + v : 'Rien')).join('')}</div>`
     : ask === 'P4' ? `<p>${s.stock.length} cartes ne sont pas en jeu :</p><div class="stock">${range(s.stock).map(c => `<span role="img" aria-label="${nomCarte(c)}">${carte(c)}</span>`).join('')}</div>${btn('pouvoir', 'C’est vu', 'go', 'data-d="1"')}`
-    : ask === 'P5' ? `<p>Pari de ${raw(me).b}, ${pl(wonAt(me), 'pli')} : tu changes ton pari ?</p><div class="opts">${[-1, 0, 1].map(v => `<button data-a="pouvoir" data-d="${v}" ${raw(me).b + v < 0 || raw(me).b + v > cards() ? 'disabled' : ''}>${v ? sg(v) : 'Je garde'}</button>`).join('')}</div>` : '';
+    : ask === 'P5' ? `<p>Pari de ${raw(me).b}, déjà ${pl(wonAt(me), 'pli')} : tu changes ton pari ?</p><div class="opts">${[-1, 0, 1].map(v => `<button data-a="pouvoir" data-d="${v}" ${raw(me).b + v < 0 || raw(me).b + v > cards() ? 'disabled' : ''}>${v ? sg(v) : 'Je garde'}</button>`).join('')}</div>` : '';
   const k = ask === 'P2' ? s.drawn.length : 0, drop = k ? ui.drop.filter(c => hand.includes(c)) : [];
   const foot = k ? btn('jeter', drop.length === k ? `Jeter ${k > 1 ? 'ces 2 cartes' : 'cette carte'}` : `Choisis ${pl(k, 'carte')} à jeter`, 'go', drop.length === k ? '' : 'disabled')
     : pick === 'T' ? `<div class="opts">${btn('jouer', 'En pirate', 'go', 'data-i="p"')}${btn('jouer', 'En fuite', 'go', 'data-i="e"')}</div>`
@@ -73,8 +74,8 @@ V.table = () => {
 ${cartes || (show ? '' : `<p class="mid">Pli ${Math.min(s.tricks.length + 1, cards())} sur ${cards()}</p>`)}</div>
 <div class="moi${my ? ' on' : ''}">${flag(face(me))}<b>Pari ${b}</b><b>Plis ${wonAt(me)}</b>${s.w[me].some(Boolean) ? `<b>+${[10, 20, 20, 30, 40, 0].reduce((a, v, q) => a + v * s.w[me][q], 0)}</b>` : ''}${s.tricks.length && !show ? `<button class="prev" data-a="dernier" aria-pressed="${!!last}">${last ? 'Fermer' : 'Dernier pli'}</button>` : ''}${g.clock && now ? `<span class="sec" id="sec" aria-hidden="true"></span>` : ''}</div>
 <p class="dit" role="status">${say}</p>
-${panel ? `<div class="pan">${panel}</div>` : mainHtml(hand, k ? 'garder' : 'choisir', k ? drop : [pick], ok)}
-<div class="bas">${pick && EFFET[pick] || pick && EFFET[pick[0]] && !suitOf(pick) ? `<p class="tip">${EFFET[pick] || EFFET[pick[0]]}</p>` : ''}${panel ? '' : foot}</div></div>`;
+${panel ? `<div class="pan">${panel}</div>${ask === 'P5' && hand.length ? mainHtml(hand) : ''}` : mainHtml(hand, k ? 'garder' : 'choisir', k ? drop : [pick], ok)}
+<div class="bas">${pick && effet(pick) ? `<p class="tip">${effet(pick)}</p>` : ''}${panel ? '' : foot}</div></div>`;
 };
 const fresh = {};
 

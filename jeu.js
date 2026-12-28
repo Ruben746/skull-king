@@ -59,12 +59,12 @@ function donne({ players, c, ext, seed }) {
   players.forEach((i, k) => { hands[i] = d.slice(k * c, (k + 1) * c); });
   return { hands, stock: d.slice(players.length * c) };
 }
-/* raw(i) = { b: pari, p: [[carte, as], …], pw: { n° du pli: choix du pouvoir, h: Harry } }
+/* raw(i) = { b: pari, p: [[carte, as], …], pw: { n° du pli: choix du pouvoir } }
    Renvoie où en est la manche : turn (qui joue), ask (qui doit utiliser son pouvoir), ou done + res. */
 function rejoue({ players, lead, c, ext, seed, powers, libre, raw }) {
   const { hands, stock } = donne({ players, c, ext, seed }), z = v => Object.fromEntries(players.map(i => [i, v()]));
   const s = { hands, stock, tricks: [], plays: [], lead, turn: '', ask: null, won: z(() => 0), w: z(() => [0, 0, 0, 0, 0, 0]), a: z(() => 0), done: false, res: null, bet: null };
-  const allies = []; let harry = '';
+  const allies = [];
   for (let t = 0; t < c; t++) {
     const at = players.indexOf(s.lead), o = players.map((_, k) => players[(at + k) % players.length]);
     s.plays = [];
@@ -78,20 +78,15 @@ function rejoue({ players, lead, c, ext, seed, powers, libre, raw }) {
     if (!who) continue;
     s.won[who]++; j.w.forEach((n, k) => { s.w[who][k] += n; }); allies.push(...j.allies);
     if (!powers || card[0] !== 'P' || j.beast) continue;
-    if (card === 'P5') { harry = who; continue; }
     // au dernier pli, seuls Rascal et Harry servent encore à quelque chose
-    if (card !== 'P3' && (t === c - 1 || (card !== 'P1' && !stock.length))) continue;
+    if (card !== 'P3' && card !== 'P5' && (t === c - 1 || (card !== 'P1' && !stock.length))) continue;
     if (card === 'P2') { s.drawn = stock.splice(0, 2); hands[who].push(...s.drawn); }
     const v = (raw(who).pw || {})[t];
     if (v === undefined) { s.ask = { i: who, k: card, t }; return s; }
     if (card === 'P1' && players.includes(v)) s.lead = v;
     if (card === 'P2') { hands[who] = hands[who].filter(x => !v.includes(x)); s.drawn = null; }
     if (card === 'P3') s.bet = { i: who, v: +v || 0 };
-  }
-  if (harry) {
-    const v = (raw(harry).pw || {}).h;
-    if (v === undefined) { s.ask = { i: harry, k: 'P5', t: 'h' }; return s; }
-    s.a[harry] = +v || 0;
+    if (card === 'P5') s.a[who] = +v || 0;
   }
   const juste = i => raw(i).b + s.a[i] === s.won[i];
   allies.forEach(([i, j]) => { if (juste(i) && juste(j)) { s.w[i][5]++; s.w[j][5]++; } });
@@ -120,6 +115,6 @@ function choix(s, i, b) {
   if (k === 'P1') return i;
   if (k === 'P2') return need > 0 ? left.slice(0, s.drawn.length) : left.slice(-s.drawn.length);
   if (k === 'P3') return need >= 0 && need <= 1 ? 10 : 0;
-  if (k === 'P5') { const total = Object.values(s.won).reduce((x, y) => x + y, 0), d = Math.sign(-need); return b + d < 0 || b + d > Math.max(total, b) ? 0 : d; }
+  if (k === 'P5') return Math.sign(mise(s.hands[i], Object.keys(s.hands).length, -1) - need); // plis encore espérés contre plis qui manquent
   return 1;
 }

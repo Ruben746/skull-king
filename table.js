@@ -18,6 +18,9 @@ function game() {
 const snap = () => online() && done() ? { res: { ...G().res, [rkey(G().r)]: Object.fromEntries(seq().map(i => [i, rd(i)])) } } : {};
 const late1 = () => { const s = game(); return !!s && ui.ack !== null && s.tricks.length > ui.ack; };
 
+// toutes les cartes sont chargées d'avance, pour qu'aucune n'arrive en retard sur la table
+let pile = null;
+const charger = () => { pile = pile || [...new Set([...paquet(true).map(c => fichier(c)), 'Tp', 'Te'])].map(n => { const m = new Image(); m.src = `cartes/${n}.webp`; return m; }); };
 const ORDRE = ['P', 'T', 'K', 'S', 'X', 'W', 'B', 'F', 'n', 'v', 'j', 'm'];
 const range = h => [...h].sort((a, b) => ORDRE.indexOf(a[0]) - ORDRE.indexOf(b[0]) || valOf(a) - valOf(b));
 // act : action au toucher ; on : cartes levées ; ok : cartes jouables
@@ -52,7 +55,7 @@ V.table = () => {
   const verdict = t => t.who ? `${t.who === me ? 'Tu remportes' : nm(t.who) + ' remporte'} le pli${bonus(t) ? `, +${bonus(t)}` : ''}${t.beast === 'W' ? ' grâce à la Baleine' : ''}` : t.beast === 'X' ? 'Le Kraken détruit le pli' : 'La Baleine emporte tout, pli perdu';
   const say = seen ? (last ? 'Dernier pli : ' : '') + verdict(seen)
     : s.ask ? (my ? `${NOM[s.ask.k]} : ${s.ask.k === 'P4' ? 'regarde bien' : 'à toi de choisir'}` : `${nm(s.ask.i)} utilise ${NOM[s.ask.k]}`)
-    : my ? (led ? `À toi ! Couleur ${g.follow ? 'demandée' : 'du pli'} : ${SUIT[led][1]}` : s.plays.length ? 'À toi ! Joue ce que tu veux' : 'À toi de lancer le pli') : `${nm(now)} réfléchit…`;
+    : my ? (led ? `À toi ! Couleur ${g.follow ? 'demandée' : 'du pli'} : ${SUIT[led]}` : s.plays.length ? 'À toi ! Joue ce que tu veux' : 'À toi de lancer le pli') : `${nm(now)} réfléchit…`;
   const hand = s.hands[me] || [], ok = my && !s.ask ? permises(hand, s.plays, g.follow) : hand, pick = my && !s.ask && ok.includes(ui.pick) ? ui.pick : '';
   const x = s.ask, ask = my && x ? x.k : '';
   const b = raw(me).b + s.a[me], big = (a, d, t, sub = '') => `<button data-a="${a}" data-d="${d}">${t}${sub ? `<small>${sub}</small>` : ''}</button>`;
@@ -92,6 +95,7 @@ Object.assign(A, {
 /* Rythme : chaque pli fini reste affiché, puis part chez le gagnant. Ensuite seulement on continue. */
 let showT = 0, showK = '', playT = 0, t0 = 0, tk = '';
 function rythme() {
+  if (online()) charger();
   const s = game();
   if (!s) { clearTimeout(showT); clearTimeout(playT); showK = ''; tk = ''; return; }
   if (ui.ack === null) ui.ack = s.tricks.length;

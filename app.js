@@ -177,7 +177,7 @@ const step = (a, v, l, lo, hi) => `<div class="step"><button data-a="${a}" data-
 // roue façon iPhone : défilement natif avec crans, no = chiffre interdit
 const wheel = (max, no) => `<div class="drum"><div class="wheel" id="wheel" tabindex="0" role="slider" aria-label="Nombre de plis" aria-valuemin="0" aria-valuemax="${max}" data-no="${no}">${Array.from({ length: max + 1 }, (_, i) => `<div class="it${i === no ? ' no' : ''}" data-a="spin" data-i="${i}"><span>${i}</span></div>`).join('')}</div></div>`;
 const names = a => a.length > 1 ? a.slice(0, -1).map(nm).join(', ') + ' et ' + nm(a[a.length - 1]) : a.map(nm).join('');
-const bar = () => `<div class="bar"><span>Manche ${G().r + 1} sur ${rounds().length} · ${pl(cards(), 'carte')}</span>${btn('menu', 'Réglages', '')}</div>`;
+const bar = (x = '') => `<div class="bar"><span>Manche ${G().r + 1} sur ${rounds().length} · ${pl(cards(), 'carte').replace(' ', '\u00a0')}</span><nav>${x}${btn('menu', 'Réglages', '')}</nav></div>`;
 const link = () => location.origin + location.pathname + '#' + code;
 const invite = () => { const q = qrcode(0, 'M'); q.addData(link()); q.make(); return `<div class="qr" role="img" aria-label="QR code de la partie">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div><p class="code">${code}</p><p class="dim" style="text-align:center;margin-bottom:12px">Scannez le QR code, ou entrez ce code sur la page.</p>${btn('share', 'Envoyer le lien', '')}<p role="status" class="ok" style="min-height:1.5em;text-align:center">${ui.msg}</p>`; };
 const secret = () => `<button class="secret" data-a="show" aria-pressed="${ui.show}">${ui.show ? `<span class="num">${rd(me).b}</span>Toucher pour cacher` : 'Voir mon pari en secret'}</button>`;
@@ -209,6 +209,7 @@ const V = {
 ${s.length < 8 ? btn('bot', online() ? 'Ajouter un joueur robot' : 'Ajouter un faux joueur pour tester', 'txt') : ''}
 <h2>Premier donneur</h2><div class="pick">${s.map((i, k) => `<button data-a="first" data-i="${k}" aria-pressed="${f === k}">${nm(i)}</button>`).join('')}</div>
 ${options()}
+${reglageSon()}
 <h2>Format</h2><div class="pick">${[0, 1, 2, 3, 4].map(i => `<button data-a="mode" data-i="${i}" aria-pressed="${g.mode === i}"><b>${MODES[i][0]}</b><small>${MODES[i][1]}</small></button>`).join('')}</div>
 <div class="foot">${btn('start', s.length < 2 ? 'En attente d’un 2e joueur' : `Commencer à ${s.length}`, 'go', s.length < 2 ? 'disabled' : '')}${btn('leave', 'Quitter', 'txt')}</div></div>`;
   },
@@ -253,7 +254,7 @@ ${tooMany(g.r).map(([k, n, max]) => `<p class="neg" style="margin-top:10px">${BO
   },
   menu: () => {
     const g = G(), o = order();
-    return `<div class="bar haut">${btn('close', '‹ Retour à la partie', '')}</div><div class="in"><h1 tabindex="-1">Réglages de la partie</h1><p class="dim" style="margin:8px 0 14px">Ils changent pour tout le monde.</p>
+    return `<div class="bar haut">${btn('close', '‹ Retour à la partie', '')}</div><div class="in"><h1 tabindex="-1">Réglages de la partie</h1>${reglageSon()}<h2>Pour tout le monde</h2>
 <div class="row"><b>Manche<small class="dim" style="display:block;font-weight:500">sur ${rounds().length}, ${pl(cards(), 'carte')}</small></b>${step('jump', g.r + 1, 'Manche', 1, rounds().length)}</div>
 <div class="row">${flag(face(o[0]))}<b>${nm(o[0])}<small class="dim" style="display:block;font-weight:500">distribue et commence</small></b>${btn('dealer', 'Changer', '', 'aria-label="Changer de donneur"')}</div>
 ${options()}
@@ -283,7 +284,7 @@ app.addEventListener('keydown', e => {
 
 let html = '', shown = '', round = '';
 function draw() {
-  bots(); rythme();
+  bots(); rythme(); musique();
   // un autre joueur a changé de manche : on oublie ce qui était en cours ici
   const now = G() ? G().game + ':' + rkey(G().r) : '';
   if (now !== round) { round = now; Object.assign(ui, { sel: null, show: false, sure: '', ack: null, take: false, pick: '', drop: [], last: false }); rythme(); }
@@ -301,7 +302,7 @@ function draw() {
   const again = keep && document.getElementById(keep.id);
   if (again) { again.value = keep.v; again.focus({ preventScroll: true }); }
   const id = v + (G() ? G().r : '');
-  if (id !== shown) { scrollTo(0, 0); if (shown && !again) app.querySelector('h1').focus({ preventScroll: true }); }
+  if (id !== shown) { if (v === 'bid') { if (online()) bruit('donne'); bruit('tour'); } if (v === 'score') bruit('score'); scrollTo(0, 0); if (shown && !again) app.querySelector('h1').focus({ preventScroll: true }); }
   shown = id;
   place();
 }
@@ -310,7 +311,7 @@ function draw() {
 const neuve = r => { const g = G(); return online() && !(g.res && g.res[rkey(r)]) ? { tries: { ...g.tries, [r]: (g.tries[r] || 0) + 1 } } : {}; };
 const twice = (a, f) => { if (ui.sure === a) { ui.sure = ''; f(); } else ui.sure = a; };
 const A = {
-  create() { const c = rnd(8); open(c).then(() => write('g', { started: false, seq: [], out: [], mode: 4, ...store.get('regles'), first: 0, r: 0, tries: {}, game: 1 })); },
+  create() { const c = rnd(8); store.set('cree', c); open(c).then(() => write('g', { started: false, seq: [], out: [], mode: 4, ...store.get('regles'), first: 0, r: 0, tries: {}, game: 1 })); },
   resume() { open(store.get('last')); },
   leave() { net.forEach(x => x.mq.end()); net.length = 0; code = ''; me = ''; D = {}; resetUi(); history.replaceState(null, '', location.pathname); },
   claim(i) { me = i; persist(); },
@@ -327,7 +328,7 @@ const A = {
   first(i) { write('g', { first: +i }); }, mode(i) { write('g', { mode: +i }); },
   start() { const s = seq(); if (s.length > 1) { resetUi(); write('g', { started: true, seq: s, first: G().first % s.length, r: 0, tries: {}, res: {}, seed: rnd(16), game: G().game + 1 }); } },
   spin(i) { document.getElementById('wheel').scrollTo({ top: i * H, behavior: 'smooth' }); },
-  seal() { const b = ui.sel; resetUi(); put({ b }); },
+  seal() { const b = ui.sel; bruit('pari'); resetUi(); put({ b }); },
   show() { ui.show = !ui.show; },
   redo() { twice('redo', () => { resetUi(); put({ b: null, a: 0, ok: false }); }); },
   bx(k, d = 1) { if (d > 0 && isFull(k)) return; const x = rd(me), w = won(x); w[k] += d; put({ w, x: (+x.x || 0) + d * BONUS[k][2] * 10 }); },

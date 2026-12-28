@@ -48,7 +48,7 @@ V.table = () => {
   const pari = i => { const x = raw(i), b = x.b + s.a[i]; return i === me || openBids() ? `${wonAt(i)}/${b}` : pl(wonAt(i), 'pli'); };
   const led = demande(plays), T = Date.now();
   const cartes = (last ? last.plays : plays).map((p, k) => {
-    const id = rkey(g.r) + ':' + (last ? 'l' : old) + ':' + p.i; if (!fresh[id]) fresh[id] = T;
+    const id = rkey(g.r) + ':' + (last ? 'l' : old) + ':' + p.i; if (!fresh[id]) { fresh[id] = T; if (!last) bruitCarte(p.c, p.as); }
     const age = T - fresh[id], win = (show || last) && (show || last).win === k;
     return `<div class="tc${win ? ' win' : ''}${show && ui.take ? ' take' : ''}${age < 400 && !last ? ' new' : ''}" style="${pos(p.i, 20, 20)};--r:${(ps.indexOf(p.i) * 37 + k * 11) % 17 - 8}deg;${show && ui.take && show.who ? pos(show.who, 42, 42).replace('left', '--x').replace('top', '--y') : ''}" role="img" aria-label="${nm(p.i)} : ${nomCarte(p.c, p.as)}">${carte(p.c, p.as)}</div>`;
   }).join('');
@@ -69,10 +69,10 @@ V.table = () => {
     : pick === 'T' ? `<div class="opts">${btn('jouer', 'En pirate', 'go', 'data-i="p"')}${btn('jouer', 'En fuite', 'go', 'data-i="e"')}</div>`
     : pick ? btn('jouer', 'Jouer : ' + nomCarte(pick))
     : `<p class="tip">${my && !s.ask ? 'Touche une carte pour la choisir.' : ''}</p>`;
-  return bar() + `<div class="jeu"><h1 tabindex="-1" class="vh">Table de jeu</h1>
+  return bar(s.tricks.length && !show ? `<button class="prev" data-a="dernier" aria-pressed="${!!last}">${last ? 'Fermer' : 'Dernier pli'}</button>` : '') + `<div class="jeu"><h1 tabindex="-1" class="vh">Table de jeu</h1>
 <div class="tapis t${n}"><div class="bois"></div>${ps.filter(i => i !== me).map(i => `<div class="seat2${i === now ? ' on' : ''}" style="${pos(i, 38, 40)}">${flag(face(i))}<b>${nm(i)}</b><small>${pari(i)}</small></div>`).join('')}
 ${cartes || (show ? '' : `<p class="mid">Pli ${Math.min(s.tricks.length + 1, cards())} sur ${cards()}</p>`)}</div>
-<div class="moi${my ? ' on' : ''}">${flag(face(me))}<b>Pari ${b}</b><b>Plis ${wonAt(me)}</b>${s.w[me].some(Boolean) ? `<b>+${[10, 20, 20, 30, 40, 0].reduce((a, v, q) => a + v * s.w[me][q], 0)}</b>` : ''}${s.tricks.length && !show ? `<button class="prev" data-a="dernier" aria-pressed="${!!last}">${last ? 'Fermer' : 'Dernier pli'}</button>` : ''}${g.clock && now ? `<span class="sec" id="sec" aria-hidden="true"></span>` : ''}</div>
+<div class="moi${my ? ' on' : ''}">${flag(face(me))}<b>Pari ${b}</b><b>Plis ${wonAt(me)}</b>${s.w[me].some(Boolean) ? `<b>+${[10, 20, 20, 30, 40, 0].reduce((a, v, q) => a + v * s.w[me][q], 0)}</b>` : ''}${g.clock && now ? `<span class="sec" id="sec" aria-hidden="true"></span>` : ''}</div>
 <p class="dit" role="status">${say}</p>
 ${panel ? `<div class="pan">${panel}</div>${ask === 'P5' && hand.length ? mainHtml(hand) : ''}` : mainHtml(hand, k ? 'garder' : 'choisir', k ? drop : [pick], ok)}
 <div class="bas">${pick && effet(pick) ? `<p class="tip">${effet(pick)}</p>` : ''}${panel ? '' : foot}</div></div>`;
@@ -105,12 +105,12 @@ function rythme() {
   const k = rkey(G().r) + ui.ack + ui.take + (s.tricks.length > ui.ack);
   if (s.tricks.length > ui.ack && showK !== k) {
     showK = k; clearTimeout(showT);
-    showT = setTimeout(() => { if (ui.take) { ui.take = false; ui.ack++; } else ui.take = true; draw(); }, (ui.take ? 420 : 1900) * TEMPO);
+    showT = setTimeout(() => { if (ui.take) { ui.take = false; ui.ack++; } else { ui.take = true; const t = s.tricks[ui.ack]; bruit(t && t.who === me ? 'gagne' : 'ramasse'); } draw(); }, (ui.take ? 420 : 1900) * TEMPO);
   }
   clearTimeout(playT);
   if (s.done || s.tricks.length > ui.ack) return;
   const i = actor(s), key2 = [rkey(G().r), s.tricks.length, s.plays.length, i, s.ask ? s.ask.k : ''].join();
-  if (key2 !== tk) { tk = key2; t0 = Date.now(); if (i === me && navigator.vibrate) navigator.vibrate(40); }
+  if (key2 !== tk) { tk = key2; t0 = Date.now(); if (i === me) { bruit('tour'); if (navigator.vibrate) navigator.vibrate(40); } }
   // le téléphone du 1er vrai joueur fait jouer les bots ; s'il dort, un autre prend le relais
   const rang = seq().filter(q => !P(q).bot).indexOf(me), bot = P(i) && P(i).bot;
   const at = bot ? (900 + rang * 6000) * TEMPO : !G().clock ? 0 : i === me ? CHRONO * 1000 : (CHRONO + 4 + rang * 4) * 1000;

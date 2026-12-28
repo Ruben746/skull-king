@@ -20,9 +20,10 @@ function melange(cards, seed) {
   return a;
 }
 
-// couleur du pli : la 1re carte qui n'est pas une fuite décide. Règle maison : on n'est jamais obligé de la suivre,
-// une carte d'une autre couleur (hors noir) perd simplement
+// couleur du pli : la 1re carte qui n'est pas une fuite décide. Une carte d'une autre couleur (hors noir) perd toujours
 const demande = plays => { const p = plays.find(x => kind(x.c, x.as) !== 'E'); return p ? suitOf(p.c) : ''; };
+// cartes jouables : toutes, sauf si la partie oblige à suivre la couleur (les spéciales restent permises)
+const permises = (hand, plays, suivre) => { const d = suivre && demande(plays); return d && hand.some(c => suitOf(c) === d) ? hand.filter(c => !suitOf(c) || suitOf(c) === d) : hand; };
 
 // qui gagne sans monstre : renvoie la place dans plays
 function meilleur(plays) {
@@ -102,9 +103,9 @@ function rejoue({ players, lead, c, ext, seed, powers, raw }) {
 
 /* Faux joueurs et temps écoulé : toujours le même choix pour la même situation, quel que soit le téléphone qui joue. */
 const force = (c, as) => ({ N: suitOf(c) === 'n' ? 14 + valOf(c) : valOf(c), E: 0, X: 20, W: 19, S: 30, P: 31, K: 33 })[kind(c, as)];
-function coup(s, i, b) {
+function coup(s, i, b, suivre) {
   const need = b - s.won[i], end = s.plays.length === Object.keys(s.hands).length - 1;
-  const opts = s.hands[i].flatMap(c => c === 'T' ? [[c, 'p'], [c, 'e']] : [[c, '']]).sort((x, y) => force(...x) - force(...y) || (x[0] < y[0] ? -1 : 1));
+  const opts = permises(s.hands[i], s.plays, suivre).flatMap(c => c === 'T' ? [[c, 'p'], [c, 'e']] : [[c, '']]).sort((x, y) => force(...x) - force(...y) || (x[0] < y[0] ? -1 : 1));
   const wins = opts.filter(([c, as]) => { const all = [...s.plays, { i, c, as }]; return juge(all).win === all.length - 1; }), lose = opts.filter(o => !wins.includes(o));
   if (need > 0) return wins.length ? wins[end ? 0 : wins.length - 1] : opts[0];
   return lose.length ? lose[lose.length - 1] : opts[0];

@@ -20,7 +20,7 @@ const late1 = () => { const s = game(); return !!s && ui.ack !== null && s.trick
 
 // toutes les cartes sont chargées d'avance, pour qu'aucune n'arrive en retard sur la table
 let pile = null;
-const charger = () => { pile = pile || [...new Set([...paquet(true).map(c => fichier(c)), 'Tp', 'Te'])].map(n => { const m = new Image(); m.src = `cartes/${n}.webp`; return m; }); };
+const charger = () => { pile = pile || [...new Set([...paquet(true).map(c => fichier(c)), 'Tp', 'Te'])].map(n => { const m = new Image(); m.src = src(n); return m; }); };
 const ORDRE = ['P', 'T', 'K', 'S', 'X', 'W', 'B', 'F', 'n', 'v', 'j', 'm'];
 const range = h => [...h].sort((a, b) => ORDRE.indexOf(a[0]) - ORDRE.indexOf(b[0]) || valOf(a) - valOf(b));
 // act : action au toucher ; on : cartes levées ; ok : cartes jouables

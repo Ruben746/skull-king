@@ -26,12 +26,14 @@ const ship=`<g fill="#1a0b08"><path d="M118 176h150c-3 14-12 25-26 28h-96c-14-3-
 const hoist=n=>{const w=400/n,s=Math.min(w-10,54);return `<svg class="hoist" viewBox="0 0 400 232" aria-hidden="true"><defs><linearGradient id="sky" x2="0" y2="1"><stop offset="0" stop-color="#2b0d12"/><stop offset=".5" stop-color="#8c1f1a"/><stop offset=".85" stop-color="#dc8a35"/></linearGradient><linearGradient id="sea" x2="0" y2="1"><stop offset="0" stop-color="#5a1c18"/><stop offset="1" stop-color="#1d0f08"/></linearGradient></defs><rect width="400" height="232" fill="url(#sky)"/><circle cx="292" cy="172" r="44" fill="#f4c766"/>${ship}<path d="M0 192q25-9 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0v40H0z" fill="url(#sea)"/><path d="M262 202h62M274 211h40M284 220h20" stroke="#f4c766" stroke-width="2.500" stroke-linecap="round" opacity=".6"/><path d="M0 10Q200 40 400 10" fill="none" stroke="#c79b5c" stroke-width="3"/>${Array.from({length:n},(_,i)=>{const x=w*(i+.5),t=x/400,y=10*(1-t)**2+80*t*(1-t)+10*t*t;return `<g transform="translate(${x-s/2} ${y}) rotate(${(t-.5)*-9} ${s/2} 0) scale(${s/60})"><rect x="-4" y="-2" width="68" height="76" fill="#e5cea0"/><rect y="6" width="60" height="60" fill="${PIRATES[i].bg}"/><g transform="translate(0 6)">${PIRATES[i].art}</g><circle cx="30" cy="1" r="3" fill="#8c1a18"/></g>`}).join('')}</svg>`};
 const MODES=[['Classique','10 manches, de 1 à 10 cartes',[1,2,3,4,5,6,7,8,9,10]],['Paires','5 manches : 2, 4, 6, 8, 10',[2,4,6,8,10]],['Grosses mains','5 manches, de 6 à 10 cartes',[6,7,8,9,10]],['Express','5 manches de 5 cartes',[5,5,5,5,5]],['De 5 à 15','11 manches, de 5 à 15 cartes',[5,6,7,8,9,10,11,12,13,14,15]]];
 // cartes illustrées : images de Ruben (ChatGPT), assemblées avec pastilles, numéros et bandeaux dans cartes/
-const image=n=>`<img src="cartes/${n}.webp" alt="" width="240" height="366" decoding="sync" draggable="false">`;
+// changer v quand les images changent, sinon les téléphones gardent les anciennes
+const src=n=>`cartes/${n}.webp?v=2`;
+const image=n=>`<img src="${src(n)}" alt="" width="240" height="366" decoding="sync" draggable="false">`;
 const ART=['c14','n14','S','pirate','K','B'].map(image);
 const BONUS=[['14 couleur','vert, jaune, violet',1],['14 noir','',2],['Sirène','prise par un pirate',2],['Pirate','pris par le Skull King',3],['Skull King','pris par une sirène',4],['Butin','alliance réussie',2]];
 // cartes du jeu en ligne
 const SUIT={v:'vert',m:'violet',j:'jaune',n:'noir'};
-const NOM={P1:'Rosie la Douce',P2:'Will le Bandit',P3:'Rascal le Flambeur',P4:'Juanita Jade',P5:'Harry le Géant',T:'Tigresse',K:'Skull King',S:'Sirène',F:'Fuite',B:'Butin',X:'Kraken',W:'Baleine blanche'};
+const NOM={P1:'Rosie la Douce',P2:'Will le Bandit',P3:'Rascal le Flambeur',P4:'Juanita Jade',P5:'Harry le Géant',T:'Tigresse',K:'Skull King',S:'Sirène Alyra',F:'Fuite',B:'Butin',X:'Kraken',W:'Baleine blanche'};
 const nomCarte=(c,as)=>SUIT[c[0]]&&c.length>1?`${c.slice(1)} ${SUIT[c[0]]}`:(NOM[c]||NOM[c[0]])+(c==='T'&&as?as==='p'?' en pirate':' en fuite':'');
 // 1 image par numéro et par pirate ; les cartes en plusieurs exemplaires (fuites, sirènes, butins) partagent la leur
 const fichier=(c,as='')=>'FSB'.includes(c[0])?c[0]:c+as;

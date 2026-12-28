@@ -251,7 +251,7 @@ const A = {
   leave() { net.forEach(x => x.mq.end()); net.length = 0; code = ''; me = ''; D = {}; resetUi(); history.replaceState(null, '', location.pathname); },
   claim(i) { me = i; persist(); },
   async share() {
-    try { if (navigator.share) { await navigator.share({ title: 'Skull King', url: link() }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    try { if (navigator.share) { await navigator.share({ title: 'Skull King', text: 'Monte à bord, moussaillon !', url: link() }); return; } } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(link()); ui.msg = 'Lien copié'; } catch (e) { ui.msg = link(); }
     draw();
   },

@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Test des relais</title>
+<h1>Test des relais</h1><ul id="l"></ul><script src="mqtt.min.js"></script><script>
+[['wss://broker.emqx.io:8084/mqtt',5],['wss://broker.hivemq.com:8884/mqtt',5],['wss://mqtt.eclipseprojects.io:443/mqtt',5],['wss://test.mosquitto.org:8081/mqtt',5],['wss://public.cloud.shiftr.io:443',4,'public','public']].forEach(([u,v,username,password])=>{
+ const li=document.body.querySelector('#l').appendChild(document.createElement('li')),t0=Date.now(),id=Math.random().toString(36).slice(2);const say=s=>li.textContent=u+' : '+s+' ('+(Date.now()-t0)+' ms)';say('connexion');
+ const tp='skullparis/test-'+id,o={protocolVersion:v,username,password,clientId:'sk'+id,reconnectPeriod:0,connectTimeout:9000};
+ const c=mqtt.connect(u,o);c.on('error',e=>say('erreur '+e.message));c.on('close',()=>{if(!li.ok)say('coupé')});
+ c.on('connect',()=>{say('connecté');c.publish(tp,'x',{qos:1,retain:true},()=>{const d=mqtt.connect(u,{...o,clientId:'sl'+id});d.on('connect',()=>d.subscribe(tp,{qos:1}));d.on('message',(t,m,p)=>{li.ok=1;say('OK, message gardé reçu : '+p.retain);c.publish(tp,'',{retain:true},()=>{c.end();d.end()})})})})});
+</script>

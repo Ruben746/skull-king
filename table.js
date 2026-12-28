@@ -22,7 +22,8 @@ const late1 = () => { const s = game(); return !!s && ui.ack !== null && s.trick
 let pile = null;
 const charger = () => { pile = pile || [...new Set([...paquet(true).map(c => fichier(c)), 'Tp', 'Te'])].map(n => { const m = new Image(); m.src = src(n); return m; }); };
 const ORDRE = ['P', 'T', 'K', 'S', 'X', 'W', 'B', 'F', 'n', 'v', 'j', 'm'];
-const range = h => [...h].sort((a, b) => ORDRE.indexOf(a[0]) - ORDRE.indexOf(b[0]) || valOf(a) - valOf(b));
+// couleurs libres : vert, jaune et violet rangés ensemble par numéro, le noir reste à part
+const range = h => { const o = c => ORDRE.indexOf(c[0]), g = c => G().follow ? o(c) : Math.min(o(c), ORDRE.indexOf('v')); return [...h].sort((a, b) => g(a) - g(b) || valOf(a) - valOf(b) || o(a) - o(b)); };
 // act : action au toucher ; on : cartes levées ; ok : cartes jouables
 function mainHtml(h, act = '', on = [], ok = h) {
   const a = range(h), rows = a.length > 8 ? [a.slice(0, Math.ceil(a.length / 2)), a.slice(Math.ceil(a.length / 2))] : [a];

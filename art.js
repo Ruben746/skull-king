@@ -35,15 +35,16 @@ const AMIS=[
   +eyes(31.300)+sourcils('#4a3128',1.500)+`<path d="M26.800 39q3.400.9 6.400-.3" fill="none" stroke="#b8605a" stroke-width="1.700" stroke-linecap="round"/>`
   +`<path d="M17.800 30c-1.500-9 3-14 12.200-14s13.700 5 12.200 14l-1.700-4.500-2 1.300-1.300-2.600-2.700 2.200-1.500-2.600-3.200 3-1.300-3-3 2.800-1.200-2.400-2.500 2.300-1.800-.8z" fill="#3a2722"/><path d="M24 19.500q-1.500 2-1.700 4M30 19q-.5 2-.3 4M36 19.500q1.300 1.800 1.300 3.700" fill="none" stroke="#6a4a3e" stroke-width=".9" stroke-linecap="round"/>`
   +`<path d="M17.300 21C17.500 11.500 21.500 7 30 7s12.500 4.500 12.700 14c-7.500-4.500-17.900-4.500-25.400 0z" fill="#26242b"/><path d="M17.500 20.800c7.500-4.300 17.500-4.300 25 0" fill="none" stroke="${red}" stroke-width="1.800"/><path d="M41.500 17.500l8.500-2-3 4 4 5-9-3.500z" fill="${red}"/><g transform="translate(9 1.300) scale(.7)">`+bones+`</g>`],
- // mi-long châtain ramené sur le côté, lunettes rondes vertes, marinière
- ['#c58a3a','#ecb48c','#f7f4ec',
-  `<path d="M16.500 24c-3 7-2 13-3.500 20 3 2.500 6.500 2 9-1h16c2.500 3 6 3.500 9 1-1.500-7-.5-13-3.500-20z" fill="#5a4031"/>`,
-  `<path d="M12 50q18 7 36 0M8.500 55q21.500 8 43 0" fill="none" stroke="#2f4f86" stroke-width="2"/><path d="M23.500 45.500q6.500 6 13 0" fill="none" stroke="#d9d2c0" stroke-width="1.600"/>`
-  +eyes(31.500)+sourcils('#3b2a22',2.100)
-  +`<g fill="#fff" fill-opacity=".18" stroke="#1d3a2b" stroke-width="1.500"><circle cx="25" cy="31.600" r="4.300"/><circle cx="35" cy="31.600" r="4.300"/></g><path d="M29 30.800q1-.8 2 0M20.700 30.800l-2-.6M39.300 30.800l2-.6" fill="none" stroke="#1d3a2b" stroke-width="1.400"/>`
-  +`<path d="M26.600 40.200q3.400 1.900 6.800-.4" fill="none" stroke="#b85c58" stroke-width="1.700" stroke-linecap="round"/>`
-  +`<path d="M17 34c-3-12 2-19 12-19.500 10-.5 16 6 14 19.500-1-5-3-8.500-6-11-5 3.500-13 3-17 5.500-1.500 1.500-2.500 3-3 5.500z" fill="#6b4c39"/><path d="M36 22.500c-5 2.500-11 2-15.500 4M32 18.500c-4 2-8 2.500-11.500 5" fill="none" stroke="#927056" stroke-width="1" stroke-linecap="round"/>`
-  +`<g transform="translate(2.400 -4.300) scale(.92)">`+tricorn('#5b3a22',gold)+bones+`</g>`],
+ // mi-long châtain balayé sur le côté, lunettes rondes vertes, marinière
+ ['#2f7d78','#f0bd95','#f7f4ec',
+  `<path d="M18.500 20c-3.200 4.500-3.500 10-3.300 14.500.1 3.500.8 6.300 2.600 8.700l1.400-1.500 1.300 2.600 2-1.600h15l2 1.600 1.300-2.600 1.400 1.500c1.800-2.400 2.500-5.200 2.600-8.700.2-4.500-.1-10-3.300-14.500z" fill="#5d4130"/>`,
+  `<path d="M12 50q18 7 36 0M8.500 55q21.500 8 43 0" fill="none" stroke="#2f4f86" stroke-width="2"/><path d="M23.500 45.500q6.500 6 13 0" fill="none" stroke="#d9d2c0" stroke-width="1.600"/><path d="M18.700 33c.3 5 2.300 8.200 5.800 10.500q5.500 2.400 11 0c3.500-2.300 5.500-5.500 5.800-10.500z" fill="#f0bd95"/><path d="M30 31.500v4" stroke="#000" stroke-width="1.200" opacity=".22"/>`
+  +`<circle cx="25.300" cy="31.400" r="1.700" fill="${ink}"/><circle cx="34.700" cy="31.400" r="1.700" fill="${ink}"/><circle cx="25.900" cy="30.800" r=".55" fill="#fff"/><circle cx="35.300" cy="30.800" r=".55" fill="#fff"/>`
+  +`<path d="M21.800 26q3-1.700 6-.3M38.200 26q-3-1.700-6-.3" fill="none" stroke="#3f2c22" stroke-width="1.700" stroke-linecap="round"/>`
+  +`<g fill="#fff" fill-opacity=".14" stroke="#1f4a36" stroke-width="1.100"><circle cx="25.300" cy="31.600" r="3.900"/><circle cx="34.700" cy="31.600" r="3.900"/></g><path d="M29.200 31q.8-.6 1.600 0M21.400 31l-2.400-.7M38.600 31l2.400-.7" fill="none" stroke="#1f4a36" stroke-width="1.100"/>`
+  +`<path d="M26.200 39.300q4 2.300 7.800-.5" fill="none" stroke="#a9584d" stroke-width="1.400" stroke-linecap="round"/>`
+  +`<path d="M36.500 15c-7-1.500-15.500 0-18.300 7-1.700 4.200-1.900 8.500-1.500 12.500.2 2.300.7 4.500 1.700 6.500 1.300-1.800 1.700-4 1.500-6.500-.2-3 0-5.500 1-7.700 1.800-3.800 9.500-4 15.600-11.800zM35 15c5.500.5 8 4 8.500 8.500.4 4 .3 7.500-.1 11-.2 2.300-.7 4.500-1.700 6.500-1.300-1.800-1.700-4-1.600-6.500.1-3.500.2-6-.7-9-.9-2.700-2.400-5.500-4.400-10.500z" fill="#7a573f"/><path d="M33 17.800c-4.500 3.500-10 3.500-12.500 7.500M28 17c-4 1.300-7.500 3-9 7.500M39 18.500c2 2.500 2.700 5.500 2.700 9.500" fill="none" stroke="#a37d5d" stroke-width=".9" stroke-linecap="round"/>`
+  +`<g transform="rotate(-5 30 14) translate(5.400 -4.300) scale(.82)">`+tricorn('#5b3a22',gold)+bones+`</g>`],
  // longs cheveux bruns raie au milieu, créoles dorées, gilet bleu duveteux
  ['#d98a5b','#eab08a','#2546b8',
   `<path d="M17 24c-3 8-2 16-4 24-.7 3 0 6 2 8h30c2-2 2.700-5 2-8-2-8-1-16-4-24z" fill="#33231f"/>`,

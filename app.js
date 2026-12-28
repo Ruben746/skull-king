@@ -97,9 +97,9 @@ const order = () => { const s = seq(), d = (G().first + G().r) % s.length; retur
 const rkey = r => r + '.' + (G().tries[r] || 0);
 const rd = (i, r = G().r) => { const p = P(i); return (p && p.game === G().game && p.rounds && p.rounds[rkey(r)]) || {}; };
 const has = v => typeof v === 'number';
-const put = patch => {
-  const p = P(me), g = G().game, old = p.game === g ? p.rounds : {};
-  write('p-' + me, { game: g, rounds: { ...old, [rkey(G().r)]: { ...rd(me), ...patch } } });
+const put = (patch, id = me) => {
+  const p = P(id), g = G().game, old = p.game === g ? p.rounds : {};
+  write('p-' + id, { game: g, rounds: { ...old, [rkey(G().r)]: { ...rd(id), ...patch } } });
 };
 const sum = (ids, f) => ids.reduce((a, i) => a + (+f(i) || 0), 0);
 // pari tenu +10, raté -10 par pli d'écart, bonus toujours comptés
@@ -111,6 +111,27 @@ const turn = () => {
   const o = order(), t = o.find(i => !has(rd(i).b));
   return t || (sum(o, i => rd(i).b) === cards() ? o[o.length - 1] : '');
 };
+/* Faux joueurs, pour tester seul : le téléphone du premier vrai joueur joue à leur place. */
+const BOTS = ['Barbe-Rousse', 'Jambe-de-Bois', 'La Murène', 'Vieux Loup', 'Rafale', 'Sabre-Fin', 'Marée Haute'];
+const dice = n => Math.floor(Math.random() * (n + 1));
+let botTimer = 0;
+function bots() {
+  clearTimeout(botTimer);
+  if (!code || !G() || !G().started) return;
+  const s = seq(), fake = s.filter(i => P(i) && P(i).bot), men = s.filter(i => !fake.includes(i));
+  if (!fake.length || men[0] !== me) return;
+  const t = turn(), c = cards();
+  if (t && fake.includes(t)) botTimer = setTimeout(() => {
+    const o = order(), no = t === o[o.length - 1] ? c - sum(o.filter(i => i !== t), i => rd(i).b) : -1;
+    let b = Math.min(c, dice(Math.ceil(c / s.length) + 1)); if (b === no) b = b ? b - 1 : 1;
+    put({ b }, t);
+  }, 1500);
+  // une fois les vrais plis entrés, ils se partagent ce qui reste
+  else if (!t && men.every(i => rd(i).ok) && fake.some(i => !rd(i).ok)) botTimer = setTimeout(() => {
+    let left = Math.max(0, c - sum(men, i => rd(i).n));
+    fake.forEach((i, k) => { const n = k === fake.length - 1 ? left : Math.min(left, Math.max(0, rd(i).b + dice(2) - 1)); left -= n; put({ n, ok: true, x: dice(3) ? 0 : 10 * (1 + dice(2)) }, i); });
+  }, 1200);
+}
 const view = () => {
   if (!code) return 'home';
   if (!G()) return 'link';
@@ -152,7 +173,8 @@ const V = {
   lobby: () => {
     const s = seq(), g = G(), f = g.first % s.length;
     return `<div class="in"><h1 tabindex="-1" style="margin-bottom:18px">Embarquez vos amis</h1>${invite()}
-<h2>À bord, dans l’ordre autour de la table</h2>${s.map((i, k) => `<div class="row">${flag(k)}<b>${nm(i)}${i === me ? '<small class="dim" style="display:block;font-weight:500">toi</small>' : ''}</b>${k ? `<button data-a="up" data-i="${esc(i)}" aria-label="Monter ${nm(i)}">↑</button>` : ''}${i !== me ? `<button data-a="kick" data-i="${esc(i)}" aria-label="Retirer ${nm(i)}">×</button>` : ''}</div>`).join('')}
+<h2>À bord, dans l’ordre autour de la table</h2>${s.map((i, k) => `<div class="row">${flag(k)}<b>${nm(i)}${i === me || P(i).bot ? `<small class="dim" style="display:block">${i === me ? 'toi' : 'faux joueur'}</small>` : ''}</b>${k ? `<button data-a="up" data-i="${esc(i)}" aria-label="Monter ${nm(i)}">↑</button>` : ''}${i !== me ? `<button data-a="kick" data-i="${esc(i)}" aria-label="Retirer ${nm(i)}">×</button>` : ''}</div>`).join('')}
+${s.length < 8 ? btn('bot', 'Ajouter un faux joueur pour tester', 'txt') : ''}
 <h2>Premier donneur</h2><div class="pick">${s.map((i, k) => `<button data-a="first" data-i="${k}" aria-pressed="${f === k}">${nm(i)}</button>`).join('')}</div>
 <h2>Format</h2><div class="pick">${[4, 0, 1, 2, 3].map(i => `<button data-a="mode" data-i="${i}" aria-pressed="${g.mode === i}"><b>${MODES[i][0]}</b><small>${MODES[i][1]}</small></button>`).join('')}</div>
 <div class="foot">${btn('start', s.length < 2 ? 'En attente d’un 2e joueur' : `Commencer à ${s.length}`, 'go', s.length < 2 ? 'disabled' : '')}${btn('leave', 'Quitter', 'txt')}</div></div>`;
@@ -223,6 +245,7 @@ app.addEventListener('keydown', e => {
 
 let html = '', shown = '', round = '';
 function draw() {
+  bots();
   // un autre joueur a changé de manche : on oublie ce qui était en cours ici
   const now = G() ? G().game + ':' + rkey(G().r) : '';
   if (now !== round) { round = now; Object.assign(ui, { sel: null, show: false, counting: false, sure: '' }); }
@@ -257,6 +280,7 @@ const A = {
   },
   up(i) { const s = seq(), k = s.indexOf(i); if (k > 0) { [s[k - 1], s[k]] = [s[k], s[k - 1]]; write('g', { seq: s }); } },
   kick(i) { write('g', { seq: seq().filter(x => x !== i), out: [...G().out, i] }); },
+  bot() { const used = seq().map(i => P(i).name), name = BOTS.find(n => !used.includes(n)); write('p-' + rnd(8).toLowerCase(), { name, bot: true, at: Date.now(), game: 0, rounds: {} }); },
   first(i) { write('g', { first: +i }); }, mode(i) { write('g', { mode: +i }); },
   start() { const s = seq(); if (s.length > 1) { resetUi(); write('g', { started: true, seq: s, first: G().first % s.length, r: 0, tries: {}, game: G().game + 1 }); } },
   spin(i) { document.getElementById('wheel').scrollTo({ top: i * H, behavior: 'smooth' }); },

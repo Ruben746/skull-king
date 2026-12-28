@@ -91,7 +91,16 @@ const seq = () => {
   const first = g.seq.filter(P), rest = known.filter(i => !first.includes(i)).sort((a, b) => P(a).at - P(b).at || (a < b ? -1 : 1));
   return [...first, ...rest].filter(i => !g.out.includes(i)).slice(0, 8);
 };
-const N = () => seq().length, nm = i => esc((P(i) && P(i).name) || 'Joueur'), face = i => Math.max(0, seq().indexOf(i));
+const N = () => seq().length, nm = i => esc((P(i) && P(i).name) || 'Joueur');
+// chacun son avatar : le 1er arrivé garde celui qu'il a choisi, les autres (robots, choix en double) prennent le 1er libre
+const avOk = i => Number.isInteger((P(i) || {}).av) && !!PIRATES[P(i).av];
+const faces = () => {
+  const s = seq(), f = {}, at = i => (P(i) || {}).at || 0, libre = a => !Object.values(f).includes(a);
+  [...s].sort((a, b) => at(a) - at(b) || (a < b ? -1 : 1)).forEach(i => { if (avOk(i) && libre(P(i).av)) f[i] = P(i).av; });
+  s.forEach(i => { if (!(i in f)) f[i] = PIRATES.findIndex((_, a) => libre(a)); });
+  return f;
+};
+const face = i => faces()[i] || 0;
 const rounds = () => MODES[G().mode][2];
 // 70 cartes dans le paquet, 74 avec l'extension en ligne
 const cards = (r = G().r) => Math.min(rounds()[r], Math.floor((G().online && G().ext ? 74 : 70) / N()));
@@ -189,6 +198,9 @@ const mode = () => pick2('online', 'Façon de jouer', online(), ['Avec vos carte
 // en ligne, ce qui change les cartes se règle avant de commencer ; couleur et pouvoirs, tant que les cartes ne sont pas en jeu
 const options = () => (online() ? (G().started ? '' : pick2('ext', 'Cartes d’extension', !!G().ext, ['Sans', '70 cartes'], ['Avec', 'Kraken, Baleine blanche et 2 Butins'])) + (game() ? '' : pick2('follow', 'Suivre la couleur', !!G().follow, ['Libre', 'le plus gros numéro gagne, le noir coupe'], ['Obligatoire', 'règle officielle, si tu as la couleur'], true)) + pick2('clock', 'Temps pour jouer', !!G().clock, ['Libre', 'on attend chacun'], ['30 secondes', 'ensuite une carte est jouée à ta place']) : '') + pick2('open', 'Paris des joueurs', openBids(), ['Masqués', 'révélés à la fin de la manche'], ['Visibles', 'dès que chacun a parié'], true) + (game() ? '' : pick2('powers', 'Pouvoirs des pirates', !!G().powers, ['Sans', 'le pari ne bouge plus'], ['Avec', online() ? 'les 5 pirates ont le leur' : 'Harry le Géant change son pari de 1']));
 const table = f => `<div class="table">${order().filter(i => has(rd(i).b)).map(i => `<span>${flag(face(i))}<b>${nm(i)}</b> ${f(rd(i))}</span>`).join('')}</div>`;
+const avPris = a => seq().some(i => i !== me && avOk(i) && face(i) === a);
+const monAv = () => seq().includes(me) ? face(me) : [ui.av, store.get('avatar'), ...PIRATES.keys()].find(a => PIRATES[a] && !avPris(a));
+const avatars = () => `<div class="avs" role="group" aria-label="Ton avatar">${AVATARS.map((t, a) => `<button type="button" data-a="avatar" data-i="${a}" aria-label="${t}${avPris(a) ? ', déjà pris' : ''}" aria-pressed="${monAv() === a}" ${avPris(a) ? 'disabled' : ''}>${flag(a)}</button>`).join('')}</div>`;
 const redo = () => sure('redo', 'Refaire mon pari', 'Toucher encore pour refaire mon pari');
 
 const V = {
@@ -200,13 +212,14 @@ const V = {
     const g = G(), s = seq();
     if (g.started) return hoist(s.length) + `<div class="in"><h1 tabindex="-1">Qui es-tu ?</h1><p class="dim" style="margin:10px 0">La partie a commencé. Touche ton nom pour la reprendre sur ce téléphone.</p>${s.map(i => `<button class="row" style="width:100%;background:none;border-radius:0;text-align:left" data-a="claim" data-i="${esc(i)}">${flag(face(i))}<b>${nm(i)}</b></button>`).join('')}<div class="foot">${btn('leave', 'Retour à l’accueil', 'txt')}</div></div>`;
     if (s.length >= 8) return `<div class="in"><h1 tabindex="-1">La partie est complète</h1><p class="dim" style="margin-top:12px">Il y a déjà 8 joueurs.</p><div class="foot">${btn('leave', 'Retour à l’accueil', 'txt')}</div></div>`;
-    return bigFlag(s.length) + `<div class="in"><h1 tabindex="-1">Ton nom de pirate ?</h1><form data-f="name" style="display:grid;gap:10px;margin-top:16px"><input id="name" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Ton prénom" aria-label="Ton nom" value="${esc(store.get('name') || '')}"><button class="go">Rejoindre la partie</button></form></div>`;
+    return bigFlag(monAv()) + `<div class="in"><h1 tabindex="-1">Ton nom de pirate ?</h1><form data-f="name" style="display:grid;gap:10px;margin-top:16px"><input id="name" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Ton prénom" aria-label="Ton nom" value="${esc(ui.nom || store.get('name') || '')}">${avatars()}<button class="go">Rejoindre la partie</button></form></div>`;
   },
   lobby: () => {
     const s = seq(), g = G(), f = g.first % s.length;
     return `<div class="in"><h1 tabindex="-1" style="margin-bottom:18px">Embarquez vos amis</h1>${mode()}<div style="height:22px"></div>${invite()}
-<h2>À bord, dans l’ordre autour de la table</h2>${s.map((i, k) => `<div class="row">${flag(k)}<b>${nm(i)}${i === me || P(i).bot ? `<small class="dim" style="display:block">${i === me ? 'toi' : online() ? 'robot' : 'faux joueur'}</small>` : ''}</b>${k ? `<button data-a="up" data-i="${esc(i)}" aria-label="Monter ${nm(i)}">↑</button>` : ''}${i !== me ? `<button data-a="kick" data-i="${esc(i)}" aria-label="Retirer ${nm(i)}">×</button>` : ''}</div>`).join('')}
+<h2>À bord, dans l’ordre autour de la table</h2>${s.map((i, k) => `<div class="row">${flag(face(i))}<b>${nm(i)}${i === me || P(i).bot ? `<small class="dim" style="display:block">${i === me ? 'toi' : online() ? 'robot' : 'faux joueur'}</small>` : ''}</b>${k ? `<button data-a="up" data-i="${esc(i)}" aria-label="Monter ${nm(i)}">↑</button>` : ''}${i !== me ? `<button data-a="kick" data-i="${esc(i)}" aria-label="Retirer ${nm(i)}">×</button>` : ''}</div>`).join('')}
 ${s.length < 8 ? btn('bot', online() ? 'Ajouter un joueur robot' : 'Ajouter un faux joueur pour tester', 'txt') : ''}
+${s.includes(me) ? `<h2>Ton avatar</h2>${avatars()}` : ''}
 <h2>Premier donneur</h2><div class="pick">${s.map((i, k) => `<button data-a="first" data-i="${k}" aria-pressed="${f === k}">${nm(i)}</button>`).join('')}</div>
 ${options()}
 ${reglageSon()}
@@ -314,6 +327,8 @@ const A = {
   create() { const c = rnd(8); store.set('cree', c); open(c).then(() => write('g', { started: false, seq: [], out: [], mode: 4, ...store.get('regles'), first: 0, r: 0, tries: {}, game: 1 })); },
   resume() { open(store.get('last')); },
   leave() { net.forEach(x => x.mq.end()); net.length = 0; code = ''; me = ''; D = {}; resetUi(); history.replaceState(null, '', location.pathname); },
+  // sur l'écran du nom, on garde ce qui est déjà tapé
+  avatar(i) { const e = document.getElementById('name'); if (e) ui.nom = e.value; ui.av = +i; store.set('avatar', +i); if (me) write('p-' + me, { av: +i }); },
   claim(i) { me = i; persist(); },
   async share() {
     try { if (navigator.share) { await navigator.share({ title: 'Skull King', text: 'Monte à bord, moussaillon !', url: link() }); return; } } catch (e) { if (e.name === 'AbortError') return; }
@@ -361,7 +376,7 @@ app.addEventListener('submit', e => {
   } else {
     const name = document.getElementById('name').value.trim(); if (!name) return;
     store.set('name', name);
-    me = rnd(8).toLowerCase(); write('p-' + me, { name, at: Date.now(), game: 0, rounds: {} });
+    const av = monAv(); me = rnd(8).toLowerCase(); write('p-' + me, { name, av, at: Date.now(), game: 0, rounds: {} });
   }
 });
 // téléphone reposé ou verrouillé : on recache le pari

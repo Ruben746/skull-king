@@ -29,12 +29,12 @@ const MODES=[['Classique','10 manches, de 1 à 10 cartes',[1,2,3,4,5,6,7,8,9,10]
 // changer v quand les images changent, sinon les téléphones gardent les anciennes
 const src=n=>`cartes/${n}.webp?v=2`;
 const image=n=>`<img src="${src(n)}" alt="" width="240" height="366" decoding="sync" draggable="false">`;
-const ART=['c14','n14','S','pirate','K','B'].map(image);
+const ART=['c14','n14','S1','pirate','K','B'].map(image);
 const BONUS=[['14 couleur','vert, jaune, violet',1],['14 noir','',2],['Sirène','prise par un pirate',2],['Pirate','pris par le Skull King',3],['Skull King','pris par une sirène',4],['Butin','alliance réussie',2]];
 // cartes du jeu en ligne
 const SUIT={v:'vert',m:'violet',j:'jaune',n:'noir'};
-const NOM={P1:'Rosie la Douce',P2:'Will le Bandit',P3:'Rascal le Flambeur',P4:'Juanita Jade',P5:'Harry le Géant',T:'Tigresse',K:'Skull King',S:'Sirène Alyra',F:'Fuite',B:'Butin',X:'Kraken',W:'Baleine blanche'};
+const NOM={P1:'Rosie la Douce',P2:'Will le Bandit',P3:'Rascal le Flambeur',P4:'Juanita Jade',P5:'Harry le Géant',T:'Tigresse',K:'Skull King',S1:'Sirène Alyra',S2:'Sirène Circé',F:'Fuite',B:'Butin',X:'Kraken',W:'Baleine blanche'};
 const nomCarte=(c,as)=>SUIT[c[0]]&&c.length>1?`${c.slice(1)} ${SUIT[c[0]]}`:(NOM[c]||NOM[c[0]])+(c==='T'&&as?as==='p'?' en pirate':' en fuite':'');
-// 1 image par numéro et par pirate ; les cartes en plusieurs exemplaires (fuites, sirènes, butins) partagent la leur
-const fichier=(c,as='')=>'FSB'.includes(c[0])?c[0]:c+as;
+// 1 image par numéro, pirate et sirène ; les cartes en plusieurs exemplaires (fuites, butins) partagent la leur
+const fichier=(c,as='')=>'FB'.includes(c[0])?c[0]:c+as;
 const carte=(c,as)=>image(fichier(c,as));

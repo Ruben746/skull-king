@@ -91,6 +91,11 @@ const seq = () => {
   const first = g.seq.filter(P), rest = known.filter(i => !first.includes(i)).sort((a, b) => P(a).at - P(b).at || (a < b ? -1 : 1));
   return [...first, ...rest].filter(i => !g.out.includes(i)).slice(0, 8);
 };
+// le capitaine a créé la partie : lui seul la règle et la relance. Partie d'avant cette règle, ou capitaine retiré : le 1er joueur arrivé
+const hote = () => { const s = seq().filter(i => P(i) && !P(i).bot), h = G().hote; return s.includes(h) ? h : s.sort((a, b) => P(a).at - P(b).at || (a < b ? -1 : 1))[0]; };
+const chef = () => me === hote();
+const RESERVE = new Set(['up', 'kick', 'bot', 'first', 'mode', 'online', 'ext', 'follow', 'clock', 'open', 'powers', 'start', 'next', 'again', 'jump', 'dealer', 'restart', 'fresh']);
+const attente = t => `<button class="go" disabled>${t}</button>`;
 const N = () => seq().length, nm = i => esc((P(i) && P(i).name) || 'Joueur');
 // chacun son avatar : le 1er arrivé garde celui qu'il a choisi, les autres (robots, choix en double) prennent le 1er libre
 const avOk = i => Number.isInteger((P(i) || {}).av) && !!PIRATES[P(i).av];
@@ -209,7 +214,7 @@ const secret = () => `<button class="secret" data-a="show" aria-pressed="${ui.sh
 // réglage de la partie : paris masqués (par défaut) jusqu'aux scores, ou visibles dès qu'ils sont posés
 const openBids = () => !!G().open;
 // yes1 : le choix « oui » est le plus proche du livret officiel, il passe en premier
-const pick2 = (a, title, on, no, yes, yes1) => `<h2>${title}</h2><div class="pick">${(yes1 ? [1, 0] : [0, 1]).map(k => [[no, yes][k], k]).map(([t, k]) => `<button data-a="${a}" data-i="${k}" aria-pressed="${on === !!k}"><b>${t[0]}</b><small>${t[1]}</small></button>`).join('')}</div>`;
+const pick2 = (a, title, on, no, yes, yes1) => !chef() ? `<div class="row"><b>${title}</b><span class="dim">${(on ? yes : no)[0]}</span></div>` : `<h2>${title}</h2><div class="pick">${(yes1 ? [1, 0] : [0, 1]).map(k => [[no, yes][k], k]).map(([t, k]) => `<button data-a="${a}" data-i="${k}" aria-pressed="${on === !!k}"><b>${t[0]}</b><small>${t[1]}</small></button>`).join('')}</div>`;
 const mode = () => pick2('online', 'Façon de jouer', online(), ['Avec vos cartes', 'l’app compte les paris et les points'], ['En ligne', 'l’app distribue, tout se joue ici']);
 // en ligne, ce qui change les cartes se règle avant de commencer ; couleur et pouvoirs, tant que les cartes ne sont pas en jeu
 const options = () => (online() ? (G().started ? '' : pick2('ext', 'Cartes d’extension', !!G().ext, ['Sans', '70 cartes'], ['Avec', 'Kraken, Baleine blanche et 2 Butins'])) + (game() ? '' : pick2('follow', 'Suivre la couleur', !!G().follow, ['Libre', 'le plus gros numéro gagne, le noir coupe'], ['Obligatoire', 'règle officielle, si tu as la couleur'], true)) + pick2('clock', 'Temps pour jouer', !!G().clock, ['Libre', 'on attend chacun'], ['30 secondes', 'ensuite une carte est jouée à ta place']) : '') + pick2('open', 'Paris des joueurs', openBids(), ['Masqués', 'révélés à la fin de la manche'], ['Visibles', 'dès que chacun a parié'], true) + (game() ? '' : pick2('powers', 'Pouvoirs des pirates', !!G().powers, ['Sans', 'le pari ne bouge plus'], ['Avec', online() ? 'les 5 pirates ont le leur' : 'Harry le Géant change son pari de 1']));
@@ -232,15 +237,15 @@ const V = {
   },
   lobby: () => {
     const s = seq(), g = G(), f = g.first % s.length;
-    return `<div class="in"><h1 tabindex="-1" style="margin-bottom:18px">Embarquez vos amis</h1>${mode()}<div style="height:22px"></div>${invite()}
-<h2>À bord, dans l’ordre autour de la table</h2>${s.map((i, k) => `<div class="row">${flag(face(i))}<b>${nm(i)}${i === me || P(i).bot ? `<small class="dim" style="display:block">${i === me ? 'toi' : online() ? 'robot' : 'faux joueur'}</small>` : ''}</b>${k ? `<button data-a="up" data-i="${esc(i)}" aria-label="Monter ${nm(i)}">↑</button>` : ''}${i !== me ? `<button data-a="kick" data-i="${esc(i)}" aria-label="Retirer ${nm(i)}">×</button>` : ''}</div>`).join('')}
-${s.length < 8 ? btn('bot', online() ? 'Ajouter un joueur robot' : 'Ajouter un faux joueur pour tester', 'txt') : ''}
+    return `<div class="in"><h1 tabindex="-1" style="margin-bottom:18px">Embarquez vos amis</h1>${chef() ? mode() + '<div style="height:22px"></div>' : ''}${invite()}
+<h2>À bord, dans l’ordre autour de la table</h2>${s.map((i, k) => `<div class="row">${flag(face(i))}<b>${nm(i)}${i === me || i === hote() || P(i).bot ? `<small class="dim" style="display:block">${[i === me && 'toi', i === hote() && 'capitaine', P(i).bot && (online() ? 'robot' : 'faux joueur')].filter(Boolean).join(', ')}</small>` : ''}</b>${k && chef() ? `<button data-a="up" data-i="${esc(i)}" aria-label="Monter ${nm(i)}">↑</button>` : ''}${i !== me && chef() ? `<button data-a="kick" data-i="${esc(i)}" aria-label="Retirer ${nm(i)}">×</button>` : ''}</div>`).join('')}
+${s.length < 8 && chef() ? btn('bot', online() ? 'Ajouter un joueur robot' : 'Ajouter un faux joueur pour tester', 'txt') : ''}
 ${s.includes(me) ? `<h2>Ton avatar</h2>${avatars()}` : ''}
-<h2>Premier donneur</h2><div class="pick">${s.map((i, k) => `<button data-a="first" data-i="${k}" aria-pressed="${f === k}">${nm(i)}</button>`).join('')}</div>
+${chef() ? `<h2>Premier donneur</h2><div class="pick">${s.map((i, k) => `<button data-a="first" data-i="${k}" aria-pressed="${f === k}">${nm(i)}</button>`).join('')}</div>` : `<h2>Réglages choisis par ${nm(hote())}</h2>${mode()}<div class="row"><b>Premier donneur</b><span class="dim">${nm(s[f])}</span></div><div class="row"><b>Format</b><span class="dim">${MODES[g.mode][0]}</span></div>`}
 ${options()}
 ${reglageSon()}
-<h2>Format</h2><div class="pick">${[0, 1, 2, 3, 4].map(i => `<button data-a="mode" data-i="${i}" aria-pressed="${g.mode === i}"><b>${MODES[i][0]}</b><small>${MODES[i][1]}</small></button>`).join('')}</div>
-<div class="foot">${btn('start', s.length < 2 ? 'En attente d’un 2e joueur' : `Commencer à ${s.length}`, 'go', s.length < 2 ? 'disabled' : '')}${btn('leave', 'Quitter', 'txt')}</div></div>`;
+${chef() ? `<h2>Format</h2><div class="pick">${[0, 1, 2, 3, 4].map(i => `<button data-a="mode" data-i="${i}" aria-pressed="${g.mode === i}"><b>${MODES[i][0]}</b><small>${MODES[i][1]}</small></button>`).join('')}</div>` : ''}
+<div class="foot">${chef() ? btn('start', s.length < 2 ? 'En attente d’un 2e joueur' : `Commencer à ${s.length}`, 'go', s.length < 2 ? 'disabled' : '') : attente(`${nm(hote())} va lancer la partie`)}${btn('leave', 'Quitter', 'txt')}</div></div>`;
   },
   bid: () => {
     const c = cards(), o = order(), last = o[o.length - 1] === me, no = last ? c - sum(o.filter(i => i !== me), i => rd(i).b) : -1;
@@ -279,15 +284,15 @@ ${n !== c ? `<p class="${n > c ? 'neg' : 'dim'}" style="margin-top:10px">${pl(n,
 ${tooMany(g.r).map(([k, n, max]) => `<p class="neg" style="margin-top:10px">${BONUS[k][0]} : ${n} au total, le jeu n’en a que ${max}. Vérifiez.</p>`).join('')}
 <div style="margin-top:12px">${k.map(i => { const x = rd(i), p = pts(x); return `<div class="row">${flag(face(i))}<b>${nm(i)}<small style="display:block;font-weight:500" class="dim">pari ${said(x)}, ${pl(+x.n, 'pli')}${x.x ? `, ${sg(+x.x)} de bonus` : ''} : <span class="${p < 0 ? 'neg' : 'ok'}">${sg(p)}</span></small>${loot(x)}</b><span class="num" style="font-size:36px">${mn(total(i))}</span></div>`; }).join('')}</div>
 <details><summary>Détail par manche</summary><div class="scroll"><table><thead><tr><th>Cartes</th>${s.map(i => `<th>${nm(i)}</th>`).join('')}</tr></thead><tbody>${past.map(r => `<tr><td>${cards(r)}</td>${s.map(i => { const p = pts(rd(i, r)); return `<td class="${p < 0 ? 'neg' : ''}">${sg(p)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>${[...past].reverse().map(r => `<h2>Manche ${r + 1}, ${pl(cards(r), 'carte')}</h2>${s.map(i => { const x = rd(i, r); return `<div class="log"><b>${nm(i)}</b> pari ${said(x)}, ${pl(+x.n, 'pli')} : <span class="${pts(x) < 0 ? 'neg' : 'ok'}">${sg(pts(x))}</span>${loot(x)}</div>`; }).join('')}`).join('')}</details>
-<div class="foot">${end ? btn('again', 'Revanche, mêmes joueurs') : btn('next', `Manche suivante, ${pl(cards(g.r + 1), 'carte')}`)}${online() ? '' : btn('fix', 'Corriger mes plis ou bonus', 'txt')}${end ? btn('menu', 'Réglages', 'txt') : ''}</div></div>`;
+<div class="foot">${!chef() ? attente(`${nm(hote())} ${end ? 'peut lancer la revanche' : 'lance la manche suivante'}`) : end ? btn('again', 'Revanche, mêmes joueurs') : btn('next', `Manche suivante, ${pl(cards(g.r + 1), 'carte')}`)}${online() ? '' : btn('fix', 'Corriger mes plis ou bonus', 'txt')}${end ? btn('menu', 'Réglages', 'txt') : ''}</div></div>`;
   },
   menu: () => {
     const g = G(), o = order();
-    return `<div class="bar haut">${btn('close', '‹ Retour à la partie', '')}</div><div class="in"><h1 tabindex="-1">Réglages de la partie</h1>${reglageSon()}<h2>Pour tout le monde</h2>
-<div class="row"><b>Manche<small class="dim" style="display:block;font-weight:500">sur ${rounds().length}, ${pl(cards(), 'carte')}</small></b>${step('jump', g.r + 1, 'Manche', 1, rounds().length)}</div>
-<div class="row">${flag(face(o[0]))}<b>${nm(o[0])}<small class="dim" style="display:block;font-weight:500">distribue et commence</small></b>${btn('dealer', 'Changer', '', 'aria-label="Changer de donneur"')}</div>
+    return `<div class="bar haut">${btn('close', '‹ Retour à la partie', '')}</div><div class="in"><h1 tabindex="-1">Réglages</h1>${reglageSon()}<h2>${chef() ? 'Partie, pour tout le monde' : `Partie, réglée par ${nm(hote())}`}</h2>
+<div class="row"><b>Manche<small class="dim" style="display:block;font-weight:500">sur ${rounds().length}, ${pl(cards(), 'carte')}</small></b>${chef() ? step('jump', g.r + 1, 'Manche', 1, rounds().length) : `<span class="dim">${g.r + 1}</span>`}</div>
+<div class="row">${flag(face(o[0]))}<b>${nm(o[0])}<small class="dim" style="display:block;font-weight:500">distribue et commence</small></b>${chef() ? btn('dealer', 'Changer', '', 'aria-label="Changer de donneur"') : ''}</div>
 ${options()}
-<div style="margin:14px 0">${sure('restart', 'Recommencer cette manche', online() ? 'Toucher encore : nouvelles cartes pour tous' : 'Toucher encore : paris et plis effacés')}${sure('fresh', 'Nouvelle partie', 'Toucher encore : tous les scores effacés')}</div>
+${chef() ? `<div style="margin:14px 0">${sure('restart', 'Recommencer cette manche', online() ? 'Toucher encore : nouvelles cartes pour tous' : 'Toucher encore : paris et plis effacés')}${sure('fresh', 'Nouvelle partie', 'Toucher encore : tous les scores effacés')}</div>` : ''}
 <h2>Reprendre sur un autre téléphone</h2>${invite()}
 <div class="foot">${btn('leave', 'Quitter sur ce téléphone', 'txt')}</div></div>`;
   }
@@ -382,6 +387,7 @@ app.addEventListener('click', e => {
   if (ui.reac && !(b && /^(reac|envoi)$/.test(b.dataset.a))) { ui.reac = false; if (!b) draw(); }
   if (!b || b.disabled) return;
   const { a, i, d } = b.dataset;
+  if (RESERVE.has(a) && !chef()) return;
   if (a !== ui.sure) ui.sure = '';
   A[a](i, d === undefined ? undefined : +d); draw();
   const f = app.querySelector(`[data-a="${a}"]${i ? `[data-i="${CSS.escape(i)}"]` : ''}${d ? `[data-d="${d}"]` : ''}`);
@@ -396,6 +402,7 @@ app.addEventListener('submit', e => {
     const name = document.getElementById('name').value.trim(); if (!name) return;
     store.set('name', name);
     const av = monAv(); me = rnd(8).toLowerCase(); write('p-' + me, { name, av, at: Date.now(), game: 0, rounds: {} });
+    if (store.get('cree') === code) write('g', { hote: me });
   }
 });
 // téléphone reposé ou verrouillé : on recache le pari

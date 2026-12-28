@@ -37,3 +37,42 @@ const ART=[
  card('#5c1220',`<circle cx="30" cy="42" r="24" fill="#8f1f2f"/><path d="M12 60L48 74M48 60L12 74" stroke="#cbd5d8" stroke-width="4" stroke-linecap="round"/>`+skull(30,44,1.150,'#f5f0e3','#3a0a14')+`<path d="M14 29L12 11l9 8 9-11 9 11 9-8-2 18q-16-5-32 0z" fill="#f2bd2c"/><path d="M14 29q16-5 32 0v-4q-16-5-32 0z" fill="#c98c12"/><circle cx="30" cy="18" r="2.400" fill="#d9342b"/>`),
  card('#17505a',`<path d="M4 60q26-8 52 0v16H4z" fill="#dcb878"/><path d="M12 34c0-10 5-14 10-14h16c5 0 10 4 10 14z" fill="#8a4f24"/><path d="M14 34h32v7H14z" fill="#f2bd2c"/><g fill="#ffd95a"><circle cx="19" cy="36" r="4.500"/><circle cx="27" cy="33" r="5"/><circle cx="35" cy="34" r="5"/><circle cx="42" cy="37" r="4"/></g><path d="M30 25l5 5-5 7-5-7z" fill="#d9342b"/><path d="M10 40h40v22H10z" fill="#a8642f"/><path d="M10 40h40v4H10zM16 40h4v22h-4zM40 40h4v22h-4z" fill="#5c3315"/><rect x="26" y="43" width="8" height="10" rx="1.500" fill="#f2bd2c"/><path d="M30 46v4" stroke="#5c3315" stroke-width="2"/><circle cx="13" cy="67" r="3.500" fill="#f2bd2c"/><circle cx="45" cy="68" r="3.500" fill="#f2bd2c"/>`)];
 const BONUS=[['14 couleur','vert, jaune, violet',1],['14 noir','',2],['Sirène','prise par un pirate',2],['Pirate','pris par le Skull King',3],['Skull King','pris par une sirène',4],['Butin','alliance réussie',2]];
+// cartes du jeu en ligne : dessins à nous, valeur dans le coin pour rester lisible en éventail
+const SUIT={v:['#2c7a45','vert'],m:['#6b4597','violet'],j:['#c98f16','jaune'],n:['#1d1b20','noir']};
+const EMB={
+ v:'<path d="M35 20c8 0 13 6 13 13 0 10-7 14-9 22l-6 17-4-2 2-15c-8-3-11-11-8-20 2-9 6-15 12-15z" fill="#2a62a8"/><path d="M36 37c7 2 9 9 4 17l-9 9c-3-9-2-21 5-26z" fill="#f2bd2c"/><circle cx="37" cy="27" r="7" fill="#f5f0e3"/><path d="M42 24c6 0 8 4 6 9l-4-3z" fill="#1b1a1d"/><circle cx="38" cy="26" r="1.800" fill="#1b1a1d"/><path d="M16 62h34" stroke="#5c3315" stroke-width="4" stroke-linecap="round"/>',
+ m:'<path d="M14 30q18-7 34 0v34q-16-6-34 0z" fill="#e8cf97"/><path d="M14 30q-4 3 0 6M48 30q4 3 0 6M14 64q-4-3 0-6M48 64q4-3 0-6" stroke="#a87c3d" stroke-width="3" fill="none"/><path d="M19 57q3-11 10-8t10-10" stroke="#5c3315" stroke-width="2" stroke-dasharray="3 3" fill="none"/><path d="M36 34l7 7M43 34l-7 7" stroke="#d9342b" stroke-width="3.500" stroke-linecap="round"/>',
+ j:'<path d="M13 40c0-11 6-15 11-15h15c5 0 11 4 11 15z" fill="#8a4f24"/><path d="M15 40h33v6H15z" fill="#ffe27a"/><circle cx="23" cy="40" r="4.500" fill="#fff0a8"/><circle cx="32" cy="38" r="5" fill="#fff0a8"/><circle cx="41" cy="40" r="4.500" fill="#fff0a8"/><path d="M12 45h39v21H12z" fill="#a8642f"/><path d="M12 45h39v4H12zM18 45h4v21h-4zM41 45h4v21h-4z" fill="#5c3315"/><rect x="27" y="48" width="9" height="10" rx="1.500" fill="#f5f0e3"/>',
+ n:'<path d="M15 24v48" stroke="#8a5a2c" stroke-width="3.500" stroke-linecap="round"/><path d="M16 26q9-5 17 0t17 0v27q-9 5-17 0t-17 0z" fill="#3c3843"/>'+skull(33,40,.72,'#f5f0e3','#3c3843')
+};
+const coin=(t,c='#5c0f10')=>`<circle cx="14.500" cy="15" r="11.500" fill="#1d0f08"/><circle cx="14.500" cy="15" r="10.500" fill="#f6e7c1"/>${t.length<3?`<text x="14.500" y="22" text-anchor="middle" font-family="Alegreya,serif" font-weight="800" font-size="${t.length>1?16:19}" fill="${c}" letter-spacing="-.5">${t}</text>`:t}`;
+const over=(svg,x)=>svg.replace(/<\/svg>$/,x+'</svg>');
+const label=t=>`<path d="M6 69h52v12H6z" fill="#1d0f08" opacity=".86"/><text x="32" y="78.500" text-anchor="middle" font-family="Alegreya,serif" font-weight="800" font-size="10.500" fill="#f9ecca">${t}</text>`;
+const face2=(bg,k)=>card(bg,`<svg x="2" y="12" width="56" height="66" viewBox="0 0 60 60" preserveAspectRatio="xMidYMax slice">${PIRATES[k].art}</svg>`);
+const GLY={
+ P:'<path d="M9 9l11 12M20 9L9 21M8 18l4 4M21 18l-4 4" stroke="#8c1a18" stroke-width="2.400" stroke-linecap="round"/>',
+ K:'<path d="M7.500 20L6.500 10l4.500 4 3.500-6 3.500 6 4.500-4-1 10z" fill="#c98c12" stroke="#5c3315" stroke-width="1"/>',
+ S:'<path d="M14.500 23c-4-5-4-9 0-12 4 3 4 7 0 12zM14.500 12c-1-4-5-4-7-3 1 3 4 4 7 3zM14.500 12c1-4 5-4 7-3-1 3-4 4-7 3z" fill="#1f8f78"/>',
+ E:'<path d="M9.500 8v14" stroke="#5c3315" stroke-width="2" stroke-linecap="round"/><path d="M10.500 8.500h10l-3 3.500 3 3.500h-10z" fill="#fff" stroke="#7d5c3f" stroke-width="1"/>',
+ B:'<circle cx="12" cy="18" r="4" fill="#e0a92a" stroke="#5c3315"/><circle cx="18" cy="17" r="4" fill="#e0a92a" stroke="#5c3315"/><circle cx="15" cy="12" r="4" fill="#f2c94c" stroke="#5c3315"/>',
+ X:'<path d="M9 22c-3-9 3-15 8-13 4 2 2 8-2 7M16 22c-2-4 4-4 5-8" fill="none" stroke="#7a2a5c" stroke-width="2.600" stroke-linecap="round"/>',
+ W:'<path d="M6.500 16c1-5 9-6 13-2 1-2 2-3 3-3 0 5-3 9-8 9s-8-1-8-4z" fill="#4d7f9e"/><circle cx="10" cy="15.500" r="1" fill="#fff"/>'
+};
+const NOM={P1:'Rosie la Douce',P2:'Will le Bandit',P3:'Rascal le Flambeur',P4:'Juanita Jade',P5:'Harry le Géant',T:'Tigresse',K:'Skull King',S:'Sirène',F:'Fuite',B:'Butin',X:'Kraken',W:'Baleine blanche'};
+const nomCarte=(c,as)=>SUIT[c[0]]&&c.length>1?`${c.slice(1)} ${SUIT[c[0]][1]}`:(NOM[c]||NOM[c[0]])+(c==='T'&&as?as==='p'?' en pirate':' en fuite':'');
+const MONSTRE={
+ X:'<path d="M4 46q26-9 52 0v30H4z" fill="#241433"/><path d="M12 76c-6-22 0-42 12-44 9-1 10 10 3 11-7 2-5 18-3 33zM34 76c-3-14 2-34 14-36 7-1 8 8 2 9-7 2-7 14-6 27z" fill="#a83f7a"/><g fill="#f0b6d3"><circle cx="13" cy="58" r="1.800"/><circle cx="14" cy="50" r="1.800"/><circle cx="17" cy="43" r="1.800"/><circle cx="38" cy="62" r="1.800"/><circle cx="40" cy="54" r="1.800"/></g><path d="M22 60h18l-4 8H26zM30 46v14" fill="#5c3315" stroke="#5c3315" stroke-width="2"/><path d="M31 47l9 11h-9z" fill="#f5f0e3"/>',
+ W:'<path d="M4 50q26-8 52 0v26H4z" fill="#1b5673"/><path d="M8 52c2-15 25-20 38-7 2-6 6-10 11-11 1 13-6 27-22 28-15 1-27-1-27-10z" fill="#f3f1ea"/><path d="M10 56c10 6 26 6 36-2-3 6-9 8-15 8-12 1-20-1-21-6z" fill="#c9d3d6"/><circle cx="17" cy="50" r="1.800" fill="#1b1a1d"/><path d="M24 34c0-7-5-8-8-6M24 34c0-7 5-8 8-6" stroke="#bfe0ea" stroke-width="2.500" fill="none" stroke-linecap="round"/>'
+};
+const memoCarte={};
+const carte=(c,as='')=>memoCarte[c+as]=memoCarte[c+as]||(()=>{
+ const s=c.length>1&&SUIT[c[0]]?c[0]:'',t=c[0];
+ if(s){const n=c.slice(1);return over(card(SUIT[s][0],EMB[s]),coin(n,s==='j'?'#855600':SUIT[s][0])+`<text x="55" y="79" text-anchor="end" font-family="Pirata,serif" font-size="22" fill="#f6e7c1" stroke="#1d0f08" stroke-width="3" paint-order="stroke">${n}</text>`)}
+ if(t==='P')return over(face2('#9c3a22',[2,1,3,5,0][c[1]-1]),label(NOM[c].split(' ')[0])+coin(GLY.P));
+ if(t==='T')return over(face2(as==='e'?'#5b7f8c':as==='p'?'#9c3a22':'#b5742a',7),label(as==='p'?'Pirate':as==='e'?'Fuite':'Tigresse')+coin(as==='e'?GLY.E:GLY.P));
+ if(t==='K')return over(ART[4],label('Skull King')+coin(GLY.K));
+ if(t==='S')return over(ART[2],label('Sirène')+coin(GLY.S));
+ if(t==='B')return over(ART[5],label('Butin')+coin(GLY.B));
+ if(t==='F')return over(card('#3f7fa3','<circle cx="44" cy="26" r="8" fill="#f9e3a4"/><path d="M4 60q13-5 26 0t26 0v16H4z" fill="#1d4f6b"/><path d="M14 55h32l-5 9H19z" fill="#5c3315"/><path d="M29 24h2.500v31H29z" fill="#3a1f0d"/><path d="M33 26q13 11 11 25H33zM27 30q-9 9-10 21h10z" fill="#fff"/>'),label('Fuite')+coin(GLY.E));
+ return over(card(t==='X'?'#4a2a63':'#5fa3bd',MONSTRE[t]),label(t==='X'?'Kraken':'Baleine')+coin(GLY[t]));
+})();

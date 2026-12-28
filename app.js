@@ -107,7 +107,13 @@ const pts = x => 10 - 10 * Math.abs(x.b - x.n) + (+x.x || 0);
 // w = nombre de chaque carte bonus gagnée, x = total des points bonus (le reste = « autres points »)
 const won = x => BONUS.map((_, k) => +(x.w && x.w[k]) || 0);
 const cardPts = x => won(x).reduce((a, n, k) => a + n * BONUS[k][2] * 10, 0);
-const loot = x => { const h = won(x).map((n, k) => n ? `<span role="img" aria-label="${BONUS[k][0]}${n > 1 ? ' fois ' + n : ''}">${ART[k]}${n > 1 ? `<i>×${n}</i>` : ''}</span>` : '').join(''), o = (+x.x || 0) - cardPts(x); return h || o ? `<span class="loot">${h}${o ? `<em>${sg(o)}</em>` : ''}</span>` : ''; };
+const loot = x => {
+  const h = won(x).map((n, k) => n ? `<span>${ART[k]}<i>${BONUS[k][0]}${n > 1 ? ' ×' + n : ''}</i></span>` : '').join(''), o = (+x.x || 0) - cardPts(x);
+  return h || o ? `<span class="loot">${h}${o ? `<i>autres points ${sg(o)}</i>` : ''}</span>` : '';
+};
+// exemplaires dans le jeu (pirates avec la Tigresse, butin gagné à 2 pour chacune des 2 cartes) : au-delà, quelqu'un s'est trompé
+const DECK = [3, 1, 2, 6, 1, 4];
+const tooMany = r => DECK.map((max, k) => [k, sum(seq(), i => won(rd(i, r))[k]), max]).filter(([, n, max]) => n > max);
 const done = r => seq().every(i => rd(i, r).ok);
 const total = i => rounds().reduce((a, _, r) => a + (done(r) ? pts(rd(i, r)) : 0), 0);
 // à qui de parier : le donneur d'abord, et le dernier recommence si le total tombe pile
@@ -207,16 +213,17 @@ ${mine ? `<div class="foot">${secret()}${redo()}</div>` : ''}</div>`;
   },
   hold: () => {
     const w = seq().filter(i => !rd(i).ok);
-    return bar() + `<div class="in"><h1 tabindex="-1">On attend ${names(w)}</h1><p class="dim" style="margin:10px 0">Les paris seront révélés quand tout le monde aura validé sa manche.</p>${seq().map(i => `<div class="row">${flag(face(i))}<b>${nm(i)}${loot(rd(i))}</b><span class="${rd(i).ok ? 'ok' : 'dim'}">${rd(i).ok ? 'prêt' : 'joue encore'}</span></div>`).join('')}<div class="foot">${btn('fix', 'Corriger mes plis', 'txt')}</div></div>`;
+    return bar() + `<div class="in"><h1 tabindex="-1">On attend ${names(w)}</h1><p class="dim" style="margin:10px 0">Les paris seront révélés quand tout le monde aura validé sa manche.</p>${seq().map(i => `<div class="row">${flag(face(i))}<b>${nm(i)}${loot(rd(i))}</b><span class="${rd(i).ok ? 'ok' : 'dim'}">${rd(i).ok ? 'prêt' : 'joue encore'}</span></div>`).join('')}<div class="foot">${btn('fix', 'Corriger mes plis ou bonus', 'txt')}</div></div>`;
   },
   score: () => {
     const s = seq(), g = G(), c = cards(), end = g.r + 1 >= rounds().length, k = [...s].sort((a, b) => total(b) - total(a)), win = k.filter(i => total(i) === total(k[0])), n = sum(s, i => rd(i).n);
     const past = rounds().map((_, r) => r).filter(done);
     return (end ? '' : bar()) + (end ? bigFlag(face(k[0])) : '') + `<div class="in">${end ? '<p class="dim">Partie terminée</p>' : ''}<h1 tabindex="-1">${end ? names(win) + (win.length > 1 ? ' gagnent' : ' gagne') + ' la partie' : win.length === s.length ? 'Tout le monde à égalité' : names(win) + (win.length > 1 ? ' mènent' : ' mène')}</h1>
 ${n !== c ? `<p class="${n > c ? 'neg' : 'dim'}" style="margin-top:10px">${pl(n, 'pli')} pour ${pl(c, 'carte')} : ${n > c ? 'quelqu’un s’est trompé.' : 'normal si le Kraken est passé, sinon vérifiez.'}</p>` : ''}
-<div style="margin-top:12px">${k.map(i => { const x = rd(i), p = pts(x); return `<div class="row">${flag(face(i))}<b>${nm(i)}<small style="display:block;font-weight:500" class="dim">pari ${+x.b}, ${pl(+x.n, 'pli')}${x.x ? `, bonus ${sg(+x.x)}` : ''} : <span class="${p < 0 ? 'neg' : 'ok'}">${sg(p)}</span></small>${loot(x)}</b><span class="num" style="font-size:36px">${mn(total(i))}</span></div>`; }).join('')}</div>
-<details><summary>Détail par manche</summary><div class="scroll"><table><thead><tr><th>Cartes</th>${s.map(i => `<th>${nm(i)}</th>`).join('')}</tr></thead><tbody>${past.map(r => `<tr><td>${cards(r)}</td>${s.map(i => { const p = pts(rd(i, r)); return `<td class="${p < 0 ? 'neg' : ''}">${sg(p)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></details>
-<div class="foot">${end ? btn('again', 'Revanche, mêmes joueurs') : btn('next', `Manche suivante, ${pl(cards(g.r + 1), 'carte')}`)}${btn('fix', 'Corriger mes plis', 'txt')}${end ? btn('menu', 'Réglages', 'txt') : ''}</div></div>`;
+${tooMany(g.r).map(([k, n, max]) => `<p class="neg" style="margin-top:10px">${BONUS[k][0]} : ${n} au total, le jeu n’en a que ${max}. Vérifiez.</p>`).join('')}
+<div style="margin-top:12px">${k.map(i => { const x = rd(i), p = pts(x); return `<div class="row">${flag(face(i))}<b>${nm(i)}<small style="display:block;font-weight:500" class="dim">pari ${+x.b}, ${pl(+x.n, 'pli')}${x.x ? `, ${sg(+x.x)} de bonus` : ''} : <span class="${p < 0 ? 'neg' : 'ok'}">${sg(p)}</span></small>${loot(x)}</b><span class="num" style="font-size:36px">${mn(total(i))}</span></div>`; }).join('')}</div>
+<details><summary>Détail par manche</summary><div class="scroll"><table><thead><tr><th>Cartes</th>${s.map(i => `<th>${nm(i)}</th>`).join('')}</tr></thead><tbody>${past.map(r => `<tr><td>${cards(r)}</td>${s.map(i => { const p = pts(rd(i, r)); return `<td class="${p < 0 ? 'neg' : ''}">${sg(p)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>${[...past].reverse().map(r => `<h2>Manche ${r + 1}, ${pl(cards(r), 'carte')}</h2>${s.map(i => { const x = rd(i, r); return `<div class="log"><b>${nm(i)}</b> pari ${+x.b}, ${pl(+x.n, 'pli')} : <span class="${pts(x) < 0 ? 'neg' : 'ok'}">${sg(pts(x))}</span>${loot(x)}</div>`; }).join('')}`).join('')}</details>
+<div class="foot">${end ? btn('again', 'Revanche, mêmes joueurs') : btn('next', `Manche suivante, ${pl(cards(g.r + 1), 'carte')}`)}${btn('fix', 'Corriger mes plis ou bonus', 'txt')}${end ? btn('menu', 'Réglages', 'txt') : ''}</div></div>`;
   },
   menu: () => {
     const g = G(), o = order();

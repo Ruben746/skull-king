@@ -186,7 +186,21 @@ const step = (a, v, l, lo, hi) => `<div class="step"><button data-a="${a}" data-
 // roue façon iPhone : défilement natif avec crans, no = chiffre interdit
 const wheel = (max, no) => `<div class="drum"><div class="wheel" id="wheel" tabindex="0" role="slider" aria-label="Nombre de plis" aria-valuemin="0" aria-valuemax="${max}" data-no="${no}">${Array.from({ length: max + 1 }, (_, i) => `<div class="it${i === no ? ' no' : ''}" data-a="spin" data-i="${i}"><span>${i}</span></div>`).join('')}</div></div>`;
 const names = a => a.length > 1 ? a.slice(0, -1).map(nm).join(', ') + ' et ' + nm(a[a.length - 1]) : a.map(nm).join('');
-const bar = (x = '') => `<div class="bar"><span>Manche ${G().r + 1} sur ${rounds().length} · ${pl(cards(), 'carte').replace(' ', '\u00a0')}</span><nav>${x}${btn('menu', 'Réglages', '')}</nav></div>`;
+// réactions : une fiche à part par joueur, pour ne jamais toucher à ses paris ni à ses cartes
+const REAC = ['😂', '😭', '😡', '😱', '😏', '👏', '🍻', '🏴‍☠️'], REACT = ['Rire', 'Pleurs', 'Colère', 'Choc', 'Malin', 'Bravo', 'Santé', 'À l’abordage'], vues = {};
+function reactions() {
+  if (G() && G().started) seq().forEach(i => {
+    const r = D['r-' + i], k = code + i; if (!r || vues[k] === r.t) return;
+    vues[k] = r.t;
+    // une vieille réaction gardée par le relais ne ressort pas
+    if (!REAC[+r.e] || !(Math.abs(Date.now() - r.at) < 20000)) return;
+    const f = app.querySelector(`[data-j="${CSS.escape(i)}"] .flag`), c = f && f.getBoundingClientRect(), b = document.createElement('div');
+    b.className = 'bulle'; b.setAttribute('role', 'status'); b.textContent = (c ? '' : ((P(i) || {}).name || 'Joueur') + ' ') + REAC[+r.e];
+    b.style.left = c ? c.left + c.width / 2 + 'px' : '50%'; b.style.top = c ? c.top + c.height / 2 + 'px' : '110px';
+    document.body.append(b); setTimeout(() => b.remove(), 2600);
+  });
+}
+const bar = (x = '') => `<div class="bar"><span>Manche ${G().r + 1}/${rounds().length} · ${pl(cards(), 'carte').replace(' ', '\u00a0')}</span><nav>${x}${btn('menu', 'Réglages', '')}<button class="rire" data-a="reac" aria-label="Envoyer une réaction" aria-expanded="${!!ui.reac}">🙂</button></nav>${ui.reac ? `<div class="reac">${REAC.map((e, k) => `<button data-a="envoi" data-i="${k}" aria-label="${REACT[k]}">${e}</button>`).join('')}</div>` : ''}</div>`;
 const link = () => location.origin + location.pathname + '#' + code;
 const invite = () => { const q = qrcode(0, 'M'); q.addData(link()); q.make(); return `<div class="qr" role="img" aria-label="QR code de la partie">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div><p class="code">${code}</p><p class="dim" style="text-align:center;margin-bottom:12px">Scannez le QR code, ou entrez ce code sur la page.</p>${btn('share', 'Envoyer le lien', '')}<p role="status" class="ok" style="min-height:1.5em;text-align:center">${ui.msg}</p>`; };
 const secret = () => `<button class="secret" data-a="show" aria-pressed="${ui.show}">${ui.show ? `<span class="num">${rd(me).b}</span>Toucher pour cacher` : 'Voir mon pari en secret'}</button>`;
@@ -297,7 +311,7 @@ app.addEventListener('keydown', e => {
 
 let html = '', shown = '', round = '';
 function draw() {
-  bots(); rythme(); musique();
+  bots(); rythme(); musique(); requestAnimationFrame(reactions);
   // un autre joueur a changé de manche : on oublie ce qui était en cours ici
   const now = G() ? G().game + ':' + rkey(G().r) : '';
   if (now !== round) { round = now; Object.assign(ui, { sel: null, show: false, sure: '', ack: null, take: false, pick: '', drop: [], last: false }); rythme(); }
@@ -329,6 +343,7 @@ const A = {
   leave() { net.forEach(x => x.mq.end()); net.length = 0; code = ''; me = ''; D = {}; resetUi(); history.replaceState(null, '', location.pathname); },
   // sur l'écran du nom, on garde ce qui est déjà tapé
   avatar(i) { const e = document.getElementById('name'); if (e) ui.nom = e.value; ui.av = +i; store.set('avatar', +i); if (me) write('p-' + me, { av: +i }); },
+  reac() { ui.reac = !ui.reac; }, envoi(i) { ui.reac = false; write('r-' + me, { e: +i, at: Date.now() }); },
   claim(i) { me = i; persist(); },
   async share() {
     try { if (navigator.share) { await navigator.share({ title: 'Skull King', text: 'Monte à bord, moussaillon !', url: link() }); return; } } catch (e) { if (e.name === 'AbortError') return; }
@@ -361,7 +376,9 @@ const A = {
   fresh() { twice('fresh', () => { resetUi(); write('g', { started: false }); }); }
 };
 app.addEventListener('click', e => {
-  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const b = e.target.closest('[data-a]');
+  if (ui.reac && !(b && /^(reac|envoi)$/.test(b.dataset.a))) { ui.reac = false; if (!b) draw(); }
+  if (!b || b.disabled) return;
   const { a, i, d } = b.dataset;
   if (a !== ui.sure) ui.sure = '';
   A[a](i, d === undefined ? undefined : +d); draw();

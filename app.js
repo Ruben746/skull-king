@@ -129,6 +129,8 @@ const pl = (n, w) => n + ' ' + w + (n > 1 ? 's' : ''), sg = n => n > 0 ? '+' + n
 const btn = (a, t, c = 'go', x = '') => `<button class="${c}" data-a="${a}" ${x}>${t}</button>`;
 const sure = (a, t, again) => btn(a, ui.sure === a ? again : t, 'txt');
 const step = (a, v, l, lo, hi) => `<div class="step"><button data-a="${a}" data-d="-1" aria-label="${l} : moins" ${v <= lo ? 'disabled' : ''}>−</button><span class="num">${mn(v)}</span><button data-a="${a}" data-d="1" aria-label="${l} : plus" ${v >= hi ? 'disabled' : ''}>+</button></div>`;
+// roue façon iPhone : défilement natif avec crans, no = chiffre interdit
+const wheel = (max, no) => `<div class="drum"><div class="wheel" id="wheel" tabindex="0" role="slider" aria-label="Nombre de plis" aria-valuemin="0" aria-valuemax="${max}" data-no="${no}">${Array.from({ length: max + 1 }, (_, i) => `<div class="it${i === no ? ' no' : ''}" data-a="spin" data-i="${i}"><span>${i}</span></div>`).join('')}</div></div>`;
 const names = a => a.length > 1 ? a.slice(0, -1).map(nm).join(', ') + ' et ' + nm(a[a.length - 1]) : a.map(nm).join('');
 const bar = () => `<div class="bar"><span>Manche ${G().r + 1} sur ${rounds().length} · ${pl(cards(), 'carte')}</span>${btn('menu', 'Réglages', '')}</div>`;
 const link = () => location.origin + location.pathname + '#' + code;
@@ -158,9 +160,8 @@ const V = {
   bid: () => {
     const c = cards(), o = order(), last = o[o.length - 1] === me, no = last ? c - sum(o.filter(i => i !== me), i => rd(i).b) : -1;
     return bar() + `<div class="in"><div class="me">${flag(face(me))}<p>${o[0] === me ? `Tu distribues <strong>${pl(c, 'carte')}</strong> à chacun, tu paries en premier et tu joues en premier.` : `${nm(o[0])} a distribué ${pl(c, 'carte')}.`}</p></div><h1 tabindex="-1">À toi de parier : combien de plis ?</h1>
-<div class="keys${c > 8 ? ' many' : ''}">${Array.from({ length: c + 1 }, (_, i) => `<button data-a="sel" data-i="${i}" aria-pressed="${ui.sel === i}" ${i === no ? 'disabled style="text-decoration:line-through"' : ''}>${i}</button>`).join('')}</div>
-${no >= 0 && no <= c ? `<p style="margin-top:18px">Tu paries en dernier : <strong>${no} interdit</strong>, le total ferait pile ${c}.</p>` : ''}
-<div class="foot">${btn('seal', 'Sceller mon pari', 'go wax', ui.sel === null || ui.sel === no ? 'disabled' : '')}</div></div>`;
+${wheel(c, no)}<p class="say">${no >= 0 && no <= c ? `Tu paries en dernier : <strong>${no} interdit</strong>, le total ferait pile ${c}.` : ''}</p>
+<div class="foot">${btn('seal', 'Sceller mon pari', 'go wax', 'id="set"')}</div></div>`;
   },
   wait: () => {
     const t = turn(), o = order(), mine = has(rd(me).b);
@@ -172,9 +173,9 @@ ${mine ? `<div class="foot">${secret()}${redo()}</div>` : ''}</div>`;
 <h2>Mes bonus de la manche</h2><div class="adj"><div class="chips">${BONUS.map((b, k) => `<button data-a="bx" data-d="${b[2]}" id="bx${k}">${ART[k]}<strong>+${b[2] * 10}</strong><b>${b[0]}</b><small>${b[1]}</small></button>`).join('')}</div><div class="l"><span>Total bonus</span>${step('bo', +rd(me).x || 0, 'Bonus', -200, 300)}</div></div>
 <div class="foot">${btn('count', 'Manche finie, entrer mes plis', 'go wax')}${redo()}</div></div>`,
   count: () => {
-    const x = { ...rd(me), n: ui.tricks }, p = pts(x);
-    return bar() + `<div class="in"><div class="me">${flag(face(me))}<p>Tu avais parié <strong>${pl(x.b, 'pli')}</strong>${x.x ? `, bonus ${sg(+x.x)}` : ''}.</p></div><h1 tabindex="-1">Combien de plis as-tu faits ?</h1><div class="trick">${step('tr', ui.tricks, 'Mes plis', 0, cards())}</div><p style="text-align:center" class="${p < 0 ? 'neg' : 'ok'}">${sg(p)} points</p>
-<div class="foot">${btn('ok', 'Valider mes plis')}${btn('uncount', 'Retour aux bonus', 'txt')}</div></div>`;
+    const x = rd(me);
+    return bar() + `<div class="in"><div class="me">${flag(face(me))}<p>Tu avais parié <strong>${pl(x.b, 'pli')}</strong>${x.x ? `, bonus ${sg(+x.x)}` : ''}.</p></div><h1 tabindex="-1">Combien de plis as-tu faits ?</h1>${wheel(cards(), -1)}<p class="say" id="gain"></p>
+<div class="foot">${btn('ok', 'Valider mes plis', 'go', 'id="set"')}${btn('uncount', 'Retour aux bonus', 'txt')}</div></div>`;
   },
   hold: () => {
     const w = seq().filter(i => !rd(i).ok);
@@ -200,6 +201,26 @@ ${n !== c ? `<p class="${n > c ? 'neg' : 'dim'}" style="margin-top:10px">${pl(n,
   }
 };
 
+const H = 64;
+const spot = () => { const c = view() === 'count'; return { c, v: c ? ui.tricks : ui.sel }; };
+// tout ce qui dépend de la roue se met à jour sans redessiner la page, pour ne pas casser l'élan du doigt
+function live() {
+  const w = document.getElementById('wheel'); if (!w) return;
+  const at = w.scrollTop / H, v = Math.max(0, Math.min(w.children.length - 1, Math.round(at))), { c, v: old } = spot(), no = +w.dataset.no;
+  [...w.children].forEach((e, i) => { const d = Math.max(-2.6, Math.min(2.6, i - at)), a = Math.abs(d); e.firstChild.style.transform = `perspective(420px) rotateX(${-d * 24}deg) scale(${1.12 - a * .17})`; e.firstChild.style.opacity = 1 - a * .3; });
+  if (v !== old) { if (c) ui.tricks = v; else ui.sel = v; if (navigator.vibrate && old !== null) navigator.vibrate(6); }
+  w.setAttribute('aria-valuenow', v);
+  const b = document.getElementById('set'); b.disabled = v === no;
+  b.textContent = v === no ? `${v} est interdit` : `${c ? 'Valider' : 'Sceller'} : ${pl(v, 'pli')}`;
+  if (c) { const p = pts({ ...rd(me), n: v }), g = document.getElementById('gain'); g.className = 'say ' + (p < 0 ? 'neg' : 'ok'); g.textContent = sg(p) + ' points'; }
+}
+function place() { const w = document.getElementById('wheel'); if (!w) return; const { v } = spot(); w.scrollTop = (v === null ? (w.dataset.no === '0' ? 1 : 0) : v) * H; live(); }
+app.addEventListener('scroll', e => { if (e.target.id === 'wheel') requestAnimationFrame(live); }, true);
+app.addEventListener('keydown', e => {
+  const k = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!k || e.target.id !== 'wheel') return;
+  e.preventDefault(); e.target.scrollTop = (spot().v + k) * H;
+});
+
 let html = '', shown = '', round = '';
 function draw() {
   // un autre joueur a changé de manche : on oublie ce qui était en cours ici
@@ -220,6 +241,7 @@ function draw() {
   const id = v + (G() ? G().r : '');
   if (id !== shown) { scrollTo(0, 0); if (shown && !again) app.querySelector('h1').focus({ preventScroll: true }); }
   shown = id;
+  place();
 }
 
 const twice = (a, f) => { if (ui.sure === a) { ui.sure = ''; f(); } else ui.sure = a; };
@@ -237,13 +259,12 @@ const A = {
   kick(i) { write('g', { seq: seq().filter(x => x !== i), out: [...G().out, i] }); },
   first(i) { write('g', { first: +i }); }, mode(i) { write('g', { mode: +i }); },
   start() { const s = seq(); if (s.length > 1) { resetUi(); write('g', { started: true, seq: s, first: G().first % s.length, r: 0, tries: {}, game: G().game + 1 }); } },
-  sel(i) { ui.sel = +i; },
+  spin(i) { document.getElementById('wheel').scrollTo({ top: i * H, behavior: 'smooth' }); },
   seal() { const b = ui.sel; resetUi(); put({ b }); },
   show() { ui.show = !ui.show; },
   redo() { twice('redo', () => { resetUi(); put({ b: null, ok: false }); }); },
   bx(_, d) { put({ x: Math.min(300, (+rd(me).x || 0) + 10 * d) }); }, bo(_, d) { put({ x: (+rd(me).x || 0) + 10 * d }); },
   count() { ui.counting = true; ui.show = false; ui.tricks = has(rd(me).n) ? rd(me).n : rd(me).b; }, uncount() { ui.counting = false; },
-  tr(_, d) { ui.tricks += d; },
   ok() { const n = ui.tricks; resetUi(); put({ n, ok: true }); },
   fix() { put({ ok: false }); A.count(); },
   next() { resetUi(); write('g', { r: G().r + 1 }); },
@@ -275,7 +296,7 @@ app.addEventListener('submit', e => {
 });
 // téléphone reposé ou verrouillé : on recache le pari
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { ui.show = false; ui.sel = null; draw(); }
+  if (document.hidden) { ui.show = false; ui.sel = null; draw(); place(); }
   else net.forEach(x => { if (!x.mq.connected) x.mq.reconnect(); });
 });
 addEventListener('hashchange', () => { const c = location.hash.slice(1).toUpperCase(); if (c && c !== code) open(c); });

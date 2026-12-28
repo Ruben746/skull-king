@@ -1,0 +1,279 @@
+'use strict';
+/* Un téléphone par joueur, sans serveur à nous.
+   Chaque joueur écrit sa fiche (p-<id>), tout le monde partage la fiche de partie (g).
+   Les fiches passent, chiffrées avec le code de la partie, par 2 relais MQTT publics.
+   Tout l'affichage se déduit de ces fiches : aucun téléphone n'est indispensable. */
+const app = document.getElementById('app');
+const BROKERS = window.SK_BROKERS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), x => ABC[x % ABC.length]).join('');
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem('sk-' + k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('sk-' + k, JSON.stringify(v)); } catch (e) {} }
+};
+
+let code = '', me = '', D = {}, key, topic, late = false;
+// état propre à ce téléphone
+let ui = {};
+const resetUi = () => { ui = { sel: null, show: false, counting: false, tricks: null, menu: false, sure: '', msg: '' }; };
+resetUi();
+
+/* ---------- synchronisation ---------- */
+const net = [];
+const text = new TextEncoder();
+const sha = async s => new Uint8Array(await crypto.subtle.digest('SHA-256', text.encode(s)));
+const enc = async o => {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, text.encode(JSON.stringify(o))));
+  const out = new Uint8Array(12 + c.length); out.set(iv); out.set(c, 12); return out;
+};
+const dec = async b => JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, key, b.slice(12))));
+// compteur de version, puis ordre du texte : tous les téléphones tranchent pareil
+const newer = (a, b) => !b || a.t > b.t || (a.t === b.t && JSON.stringify(a) > JSON.stringify(b));
+const persist = () => { store.set('room-' + code, { me, D }); store.set('last', code); };
+
+async function push(n) {
+  const c = net[n];
+  if (!c.ready || !c.mq.connected) return;
+  for (const id of Object.keys(D)) if (newer(D[id], c.seen[id])) {
+    c.seen[id] = D[id];
+    const body = await enc(D[id]);
+    c.mq.publish(topic + '/' + id, body, { qos: 1, retain: true, properties: { messageExpiryInterval: 172800 } });
+  }
+}
+const pushAll = () => net.forEach((_, n) => push(n));
+function write(id, patch) { D[id] = { ...D[id], ...patch, t: (D[id] ? D[id].t : 0) + 1 }; persist(); pushAll(); draw(); }
+
+async function open(c) {
+  net.forEach(x => x.mq.end(true)); net.length = 0;
+  code = c; resetUi(); late = false;
+  const s = store.get('room-' + c) || {}; me = s.me || ''; D = s.D || {};
+  topic = 'skullparis/' + Array.from((await sha('salon:' + c)).slice(0, 12), x => x.toString(16).padStart(2, '0')).join('');
+  key = await crypto.subtle.importKey('raw', await sha('cle:' + c), 'AES-GCM', false, ['encrypt', 'decrypt']);
+  if (location.hash.slice(1) !== c) history.replaceState(null, '', '#' + c);
+  BROKERS.forEach((url, n) => {
+    const mq = mqtt.connect(url, { protocolVersion: 5, clean: true, reconnectPeriod: 2500, connectTimeout: 8000, keepalive: 25, clientId: 'sk' + rnd(14) });
+    const x = net[n] = { mq, seen: {}, ready: false };
+    mq.on('connect', () => {
+      x.seen = {}; x.ready = false;
+      mq.subscribe(topic + '/+', { qos: 1 });
+      // on laisse arriver ce que le relais a gardé avant d'envoyer ce qui lui manque
+      setTimeout(() => { x.ready = true; push(n); }, 1200);
+      draw();
+    });
+    mq.on('close', () => { x.ready = false; draw(); });
+    mq.on('error', () => {});
+    mq.on('message', async (tp, buf) => {
+      const id = tp.slice(topic.length + 1); let d;
+      try { d = await dec(new Uint8Array(buf)); } catch (e) { return; }
+      if (net[n] !== x || !d || typeof d.t !== 'number') return;
+      x.seen[id] = d;
+      if (newer(d, D[id])) { D[id] = d; persist(); draw(); pushAll(); }
+      else if (newer(D[id], d)) push(n);
+    });
+  });
+  setTimeout(() => { late = true; draw(); }, 10000);
+  draw();
+}
+
+/* ---------- règles ---------- */
+const G = () => D.g, P = id => D['p-' + id];
+const seq = () => {
+  const g = G(), known = Object.keys(D).filter(k => k.startsWith('p-')).map(k => k.slice(2));
+  if (g.started) return g.seq;
+  const first = g.seq.filter(P), rest = known.filter(i => !first.includes(i)).sort((a, b) => P(a).at - P(b).at || (a < b ? -1 : 1));
+  return [...first, ...rest].filter(i => !g.out.includes(i)).slice(0, 8);
+};
+const N = () => seq().length, nm = i => esc((P(i) && P(i).name) || 'Joueur'), face = i => Math.max(0, seq().indexOf(i));
+const rounds = () => MODES[G().mode][2];
+// 70 cartes dans le paquet
+const cards = (r = G().r) => Math.min(rounds()[r], Math.floor(70 / N()));
+const order = () => { const s = seq(), d = (G().first + G().r) % s.length; return s.map((_, i) => s[(d + i) % s.length]); };
+const rkey = r => r + '.' + (G().tries[r] || 0);
+const rd = (i, r = G().r) => { const p = P(i); return (p && p.game === G().game && p.rounds && p.rounds[rkey(r)]) || {}; };
+const has = v => typeof v === 'number';
+const put = patch => {
+  const p = P(me), g = G().game, old = p.game === g ? p.rounds : {};
+  write('p-' + me, { game: g, rounds: { ...old, [rkey(G().r)]: { ...rd(me), ...patch } } });
+};
+const sum = (ids, f) => ids.reduce((a, i) => a + (+f(i) || 0), 0);
+// pari tenu +10, raté -10 par pli d'écart, bonus toujours comptés
+const pts = x => (x.b === x.n ? 10 : -10 * Math.abs(x.b - x.n)) + (+x.x || 0);
+const done = r => seq().every(i => rd(i, r).ok);
+const total = i => rounds().reduce((a, _, r) => a + (done(r) ? pts(rd(i, r)) : 0), 0);
+// à qui de parier : le donneur d'abord, et le dernier recommence si le total tombe pile
+const turn = () => {
+  const o = order(), t = o.find(i => !has(rd(i).b));
+  return t || (sum(o, i => rd(i).b) === cards() ? o[o.length - 1] : '');
+};
+const view = () => {
+  if (!code) return 'home';
+  if (!G()) return 'link';
+  if (!me || !P(me) || (G().started ? !G().seq.includes(me) : !seq().includes(me))) return 'join';
+  if (!G().started) return 'lobby';
+  if (ui.menu) return 'menu';
+  if (done()) return 'score';
+  const t = turn();
+  if (t) return t === me ? 'bid' : 'wait';
+  if (rd(me).ok) return 'hold';
+  return ui.counting ? 'count' : 'play';
+};
+
+/* ---------- écrans ---------- */
+const pl = (n, w) => n + ' ' + w + (n > 1 ? 's' : ''), sg = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0', mn = n => n < 0 ? '−' + -n : '' + n;
+const btn = (a, t, c = 'go', x = '') => `<button class="${c}" data-a="${a}" ${x}>${t}</button>`;
+const sure = (a, t, again) => btn(a, ui.sure === a ? again : t, 'txt');
+const step = (a, v, l, lo, hi) => `<div class="step"><button data-a="${a}" data-d="-1" aria-label="${l} : moins" ${v <= lo ? 'disabled' : ''}>−</button><span class="num">${mn(v)}</span><button data-a="${a}" data-d="1" aria-label="${l} : plus" ${v >= hi ? 'disabled' : ''}>+</button></div>`;
+const names = a => a.length > 1 ? a.slice(0, -1).map(nm).join(', ') + ' et ' + nm(a[a.length - 1]) : a.map(nm).join('');
+const bar = () => `<div class="bar"><span>Manche ${G().r + 1} sur ${rounds().length} · ${pl(cards(), 'carte')}</span>${btn('menu', 'Réglages', '')}</div>`;
+const link = () => location.origin + location.pathname + '#' + code;
+const invite = () => { const q = qrcode(0, 'M'); q.addData(link()); q.make(); return `<div class="qr" role="img" aria-label="QR code de la partie">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div><p class="code">${code}</p><p class="dim" style="text-align:center;margin-bottom:12px">Scannez le QR code, ou entrez ce code sur la page.</p>${btn('share', 'Envoyer le lien', '')}<p role="status" class="ok" style="min-height:1.5em;text-align:center">${ui.msg}</p>`; };
+const secret = () => `<button class="secret" data-a="show" aria-pressed="${ui.show}">${ui.show ? `<span class="num">${rd(me).b}</span>Toucher pour cacher` : 'Voir mon pari en secret'}</button>`;
+const redo = () => sure('redo', 'Refaire mon pari', 'Toucher encore pour refaire mon pari');
+
+const V = {
+  home: () => hoist(8) + `<div class="in"><h1 tabindex="-1">Paris secrets</h1><p class="dim">Votre partie de Skull King, chacun sur son téléphone.</p>
+<div style="display:grid;gap:10px;margin-top:26px">${store.get('last') ? btn('resume', 'Reprendre la partie ' + esc(store.get('last'))) : ''}${btn('create', 'Créer une partie', store.get('last') ? '' : 'go')}</div>
+<h2>Rejoindre avec un code</h2><form data-f="code" class="seat"><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="8 lettres ou chiffres" aria-label="Code de la partie"><button style="width:auto;padding:8px 16px;font-size:17px">Rejoindre</button></form><p role="status" class="neg">${ui.msg}</p></div>`,
+  link: () => `<div class="in"><h1 tabindex="-1">Connexion à la partie ${code}</h1><p class="dim" style="margin-top:12px">${late ? 'La partie ne répond pas. Vérifie le code et ta connexion, et demande à un joueur d’ouvrir la page.' : 'Un instant…'}</p><div class="foot">${btn('leave', 'Retour à l’accueil', 'txt')}</div></div>`,
+  join: () => {
+    const g = G(), s = seq();
+    if (g.started) return hoist(s.length) + `<div class="in"><h1 tabindex="-1">Qui es-tu ?</h1><p class="dim" style="margin:10px 0">La partie a commencé. Touche ton nom pour la reprendre sur ce téléphone.</p>${s.map(i => `<button class="row" style="width:100%;background:none;border-radius:0;text-align:left" data-a="claim" data-i="${esc(i)}">${flag(face(i))}<b>${nm(i)}</b></button>`).join('')}<div class="foot">${btn('leave', 'Retour à l’accueil', 'txt')}</div></div>`;
+    if (s.length >= 8) return `<div class="in"><h1 tabindex="-1">La partie est complète</h1><p class="dim" style="margin-top:12px">Il y a déjà 8 joueurs.</p><div class="foot">${btn('leave', 'Retour à l’accueil', 'txt')}</div></div>`;
+    return bigFlag(s.length) + `<div class="in"><h1 tabindex="-1">Ton nom de pirate ?</h1><form data-f="name" style="display:grid;gap:10px;margin-top:16px"><input id="name" maxlength="16" autocomplete="off" autocapitalize="words" placeholder="Ton prénom" aria-label="Ton nom" value="${esc(store.get('name') || '')}"><button class="go">Rejoindre la partie</button></form></div>`;
+  },
+  lobby: () => {
+    const s = seq(), g = G(), f = g.first % s.length;
+    return `<div class="in"><h1 tabindex="-1" style="margin-bottom:18px">Embarquez vos amis</h1>${invite()}
+<h2>À bord, dans l’ordre autour de la table</h2>${s.map((i, k) => `<div class="row">${flag(k)}<b>${nm(i)}${i === me ? '<small class="dim" style="display:block;font-weight:500">toi</small>' : ''}</b>${k ? `<button data-a="up" data-i="${esc(i)}" aria-label="Monter ${nm(i)}">↑</button>` : ''}${i !== me ? `<button data-a="kick" data-i="${esc(i)}" aria-label="Retirer ${nm(i)}">×</button>` : ''}</div>`).join('')}
+<h2>Premier donneur</h2><div class="pick">${s.map((i, k) => `<button data-a="first" data-i="${k}" aria-pressed="${f === k}">${nm(i)}</button>`).join('')}</div>
+<h2>Format</h2><div class="pick">${[4, 0, 1, 2, 3].map(i => `<button data-a="mode" data-i="${i}" aria-pressed="${g.mode === i}"><b>${MODES[i][0]}</b><small>${MODES[i][1]}</small></button>`).join('')}</div>
+<div class="foot">${btn('start', s.length < 2 ? 'En attente d’un 2e joueur' : `Commencer à ${s.length}`, 'go', s.length < 2 ? 'disabled' : '')}${btn('leave', 'Quitter', 'txt')}</div></div>`;
+  },
+  bid: () => {
+    const c = cards(), o = order(), last = o[o.length - 1] === me, no = last ? c - sum(o.filter(i => i !== me), i => rd(i).b) : -1;
+    return bar() + `<div class="in"><div class="me">${flag(face(me))}<p>${o[0] === me ? `Tu distribues <strong>${pl(c, 'carte')}</strong> à chacun, tu paries en premier et tu joues en premier.` : `${nm(o[0])} a distribué ${pl(c, 'carte')}.`}</p></div><h1 tabindex="-1">À toi de parier : combien de plis ?</h1>
+<div class="keys${c > 8 ? ' many' : ''}">${Array.from({ length: c + 1 }, (_, i) => `<button data-a="sel" data-i="${i}" aria-pressed="${ui.sel === i}" ${i === no ? 'disabled style="text-decoration:line-through"' : ''}>${i}</button>`).join('')}</div>
+${no >= 0 && no <= c ? `<p style="margin-top:18px">Tu paries en dernier : <strong>${no} interdit</strong>, le total ferait pile ${c}.</p>` : ''}
+<div class="foot">${btn('seal', 'Sceller mon pari', 'go wax', ui.sel === null || ui.sel === no ? 'disabled' : '')}</div></div>`;
+  },
+  wait: () => {
+    const t = turn(), o = order(), mine = has(rd(me).b);
+    return bar() + bigFlag(face(t)) + `<div class="in"><h1 tabindex="-1">C’est à ${nm(t)} de parier</h1><p class="dim" style="margin:10px 0">${o[0] === t ? `${nm(t)} distribue ${pl(cards(), 'carte')} à chacun et parie en premier.` : `${nm(o[0])} a distribué et jouera en premier.`}</p>
+${o.map(i => `<div class="row">${flag(face(i))}<b>${nm(i)}</b><span class="${i === t ? '' : 'dim'}">${i === t ? 'parie…' : has(rd(i).b) ? 'a parié' : 'attend'}</span></div>`).join('')}
+${mine ? `<div class="foot">${secret()}${redo()}</div>` : ''}</div>`;
+  },
+  play: () => bar() + `<div class="in"><div class="me">${flag(face(me))}<p><strong>${order()[0] === me ? 'Tu joues' : nm(order()[0]) + ' joue'} la première carte.</strong></p></div><h1 tabindex="-1" style="margin-bottom:16px">Tous les paris sont scellés</h1>${secret()}
+<h2>Mes bonus de la manche</h2><div class="adj"><div class="chips">${BONUS.map((b, k) => `<button data-a="bx" data-d="${b[2]}" id="bx${k}">${ART[k]}<strong>+${b[2] * 10}</strong><b>${b[0]}</b><small>${b[1]}</small></button>`).join('')}</div><div class="l"><span>Total bonus</span>${step('bo', +rd(me).x || 0, 'Bonus', -200, 300)}</div></div>
+<div class="foot">${btn('count', 'Manche finie, entrer mes plis', 'go wax')}${redo()}</div></div>`,
+  count: () => {
+    const x = { ...rd(me), n: ui.tricks }, p = pts(x);
+    return bar() + `<div class="in"><div class="me">${flag(face(me))}<p>Tu avais parié <strong>${pl(x.b, 'pli')}</strong>${x.x ? `, bonus ${sg(+x.x)}` : ''}.</p></div><h1 tabindex="-1">Combien de plis as-tu faits ?</h1><div class="trick">${step('tr', ui.tricks, 'Mes plis', 0, cards())}</div><p style="text-align:center" class="${p < 0 ? 'neg' : 'ok'}">${sg(p)} points</p>
+<div class="foot">${btn('ok', 'Valider mes plis')}${btn('uncount', 'Retour aux bonus', 'txt')}</div></div>`;
+  },
+  hold: () => {
+    const w = seq().filter(i => !rd(i).ok);
+    return bar() + `<div class="in"><h1 tabindex="-1">On attend ${names(w)}</h1><p class="dim" style="margin:10px 0">Les paris seront révélés quand tout le monde aura entré ses plis.</p>${seq().map(i => `<div class="row">${flag(face(i))}<b>${nm(i)}</b><span class="${rd(i).ok ? 'ok' : 'dim'}">${rd(i).ok ? 'prêt' : 'compte ses plis'}</span></div>`).join('')}<div class="foot">${btn('fix', 'Corriger mes plis', 'txt')}</div></div>`;
+  },
+  score: () => {
+    const s = seq(), g = G(), c = cards(), end = g.r + 1 >= rounds().length, k = [...s].sort((a, b) => total(b) - total(a)), win = k.filter(i => total(i) === total(k[0])), n = sum(s, i => rd(i).n);
+    const past = rounds().map((_, r) => r).filter(done);
+    return (end ? '' : bar()) + (end ? bigFlag(face(k[0])) : '') + `<div class="in">${end ? '<p class="dim">Partie terminée</p>' : ''}<h1 tabindex="-1">${end ? names(win) + (win.length > 1 ? ' gagnent' : ' gagne') + ' la partie' : win.length === s.length ? 'Tout le monde à égalité' : names(win) + (win.length > 1 ? ' mènent' : ' mène')}</h1>
+${n !== c ? `<p class="${n > c ? 'neg' : 'dim'}" style="margin-top:10px">${pl(n, 'pli')} pour ${pl(c, 'carte')} : ${n > c ? 'quelqu’un s’est trompé.' : 'normal si le Kraken est passé, sinon vérifiez.'}</p>` : ''}
+<div style="margin-top:12px">${k.map(i => { const x = rd(i), p = pts(x); return `<div class="row">${flag(face(i))}<b>${nm(i)}<small style="display:block;font-weight:500" class="dim">pari ${+x.b}, ${pl(+x.n, 'pli')}${x.x ? `, bonus ${sg(+x.x)}` : ''} : <span class="${p < 0 ? 'neg' : 'ok'}">${sg(p)}</span></small></b><span class="num" style="font-size:36px">${mn(total(i))}</span></div>`; }).join('')}</div>
+<details><summary>Détail par manche</summary><div class="scroll"><table><thead><tr><th>Cartes</th>${s.map(i => `<th>${nm(i)}</th>`).join('')}</tr></thead><tbody>${past.map(r => `<tr><td>${cards(r)}</td>${s.map(i => { const p = pts(rd(i, r)); return `<td class="${p < 0 ? 'neg' : ''}">${sg(p)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div></details>
+<div class="foot">${end ? btn('again', 'Revanche, mêmes joueurs') : btn('next', `Manche suivante, ${pl(cards(g.r + 1), 'carte')}`)}${btn('fix', 'Corriger mes plis', 'txt')}${end ? btn('menu', 'Réglages', 'txt') : ''}</div></div>`;
+  },
+  menu: () => {
+    const g = G(), o = order();
+    return `<div class="in"><h1 tabindex="-1">Réglages de la partie</h1><p class="dim" style="margin:8px 0 14px">Ils changent pour tout le monde.</p>
+<div class="row"><b>Manche<small class="dim" style="display:block;font-weight:500">sur ${rounds().length}, ${pl(cards(), 'carte')}</small></b>${step('jump', g.r + 1, 'Manche', 1, rounds().length)}</div>
+<div class="row">${flag(face(o[0]))}<b>${nm(o[0])}<small class="dim" style="display:block;font-weight:500">distribue et commence</small></b>${btn('dealer', 'Changer', '', 'aria-label="Changer de donneur"')}</div>
+<div style="margin:14px 0">${sure('restart', 'Recommencer cette manche', 'Toucher encore : paris et plis effacés')}${sure('fresh', 'Nouvelle partie', 'Toucher encore : tous les scores effacés')}</div>
+<h2>Reprendre sur un autre téléphone</h2>${invite()}
+<div class="foot">${btn('close', 'Retour à la partie')}${btn('leave', 'Quitter sur ce téléphone', 'txt')}</div></div>`;
+  }
+};
+
+let html = '', shown = '', round = '';
+function draw() {
+  // un autre joueur a changé de manche : on oublie ce qui était en cours ici
+  const now = G() ? G().game + ':' + rkey(G().r) : '';
+  if (now !== round) { round = now; Object.assign(ui, { sel: null, show: false, counting: false, sure: '' }); }
+  const v = view();
+  const off = code && !net.some(x => x.mq.connected) ? '<div class="off" role="status">Connexion en cours… ce que tu fais est gardé.</div>' : '';
+  const h = off + V[v]();
+  if (h === html) return;
+  html = h;
+  // on garde ce qui est en train d'être tapé
+  const f = document.activeElement, keep = f && f.tagName === 'INPUT' ? { id: f.id, v: f.value } : null;
+  const open = app.querySelector('details[open]');
+  app.innerHTML = h;
+  if (open && app.querySelector('details')) app.querySelector('details').open = true;
+  const again = keep && document.getElementById(keep.id);
+  if (again) { again.value = keep.v; again.focus({ preventScroll: true }); }
+  const id = v + (G() ? G().r : '');
+  if (id !== shown) { scrollTo(0, 0); if (shown && !again) app.querySelector('h1').focus({ preventScroll: true }); }
+  shown = id;
+}
+
+const twice = (a, f) => { if (ui.sure === a) { ui.sure = ''; f(); } else ui.sure = a; };
+const A = {
+  create() { const c = rnd(8); open(c).then(() => write('g', { started: false, seq: [], out: [], mode: 4, first: 0, r: 0, tries: {}, game: 1 })); },
+  resume() { open(store.get('last')); },
+  leave() { net.forEach(x => x.mq.end()); net.length = 0; code = ''; me = ''; D = {}; resetUi(); history.replaceState(null, '', location.pathname); },
+  claim(i) { me = i; persist(); },
+  async share() {
+    try { if (navigator.share) { await navigator.share({ title: 'Paris secrets Skull King', url: link() }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(link()); ui.msg = 'Lien copié'; } catch (e) { ui.msg = link(); }
+    draw();
+  },
+  up(i) { const s = seq(), k = s.indexOf(i); if (k > 0) { [s[k - 1], s[k]] = [s[k], s[k - 1]]; write('g', { seq: s }); } },
+  kick(i) { write('g', { seq: seq().filter(x => x !== i), out: [...G().out, i] }); },
+  first(i) { write('g', { first: +i }); }, mode(i) { write('g', { mode: +i }); },
+  start() { const s = seq(); if (s.length > 1) { resetUi(); write('g', { started: true, seq: s, first: G().first % s.length, r: 0, tries: {}, game: G().game + 1 }); } },
+  sel(i) { ui.sel = +i; },
+  seal() { const b = ui.sel; resetUi(); put({ b }); },
+  show() { ui.show = !ui.show; },
+  redo() { twice('redo', () => { resetUi(); put({ b: null, ok: false }); }); },
+  bx(_, d) { put({ x: Math.min(300, (+rd(me).x || 0) + 10 * d) }); }, bo(_, d) { put({ x: (+rd(me).x || 0) + 10 * d }); },
+  count() { ui.counting = true; ui.show = false; ui.tricks = has(rd(me).n) ? rd(me).n : rd(me).b; }, uncount() { ui.counting = false; },
+  tr(_, d) { ui.tricks += d; },
+  ok() { const n = ui.tricks; resetUi(); put({ n, ok: true }); },
+  fix() { put({ ok: false }); A.count(); },
+  next() { resetUi(); write('g', { r: G().r + 1 }); },
+  again() { const g = G(), n = N(); resetUi(); write('g', { game: g.game + 1, first: (g.first + g.r + 1) % n, r: 0, tries: {} }); },
+  menu() { ui.menu = true; ui.show = false; }, close() { resetUi(); },
+  jump(_, d) { const g = G(), n = N(); write('g', { r: g.r + d, first: ((g.first - d) % n + n) % n }); },
+  dealer() { write('g', { first: (G().first + 1) % N() }); },
+  restart() { twice('restart', () => { const g = G(); resetUi(); write('g', { tries: { ...g.tries, [g.r]: (g.tries[g.r] || 0) + 1 } }); }); },
+  fresh() { twice('fresh', () => { resetUi(); write('g', { started: false }); }); }
+};
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const { a, i, d } = b.dataset;
+  if (a !== ui.sure) ui.sure = '';
+  A[a](i, +d); draw();
+  const f = app.querySelector(`[data-a="${a}"]${i ? `[data-i="${CSS.escape(i)}"]` : ''}${d ? `[data-d="${d}"]` : ''}`);
+  if (f && !f.disabled) f.focus({ preventScroll: true });
+});
+app.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.dataset.f === 'code') {
+    const c = document.getElementById('code').value.trim().toUpperCase();
+    if (/^[A-Z0-9]{8}$/.test(c)) open(c); else { ui.msg = 'Le code fait 8 lettres ou chiffres.'; draw(); }
+  } else {
+    const name = document.getElementById('name').value.trim(); if (!name) return;
+    store.set('name', name);
+    me = rnd(8).toLowerCase(); write('p-' + me, { name, at: Date.now(), game: 0, rounds: {} });
+  }
+});
+// téléphone reposé ou verrouillé : on recache le pari
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { ui.show = false; ui.sel = null; draw(); }
+  else net.forEach(x => { if (!x.mq.connected) x.mq.reconnect(); });
+});
+addEventListener('hashchange', () => { const c = location.hash.slice(1).toUpperCase(); if (c && c !== code) open(c); });
+
+const from = location.hash.slice(1).toUpperCase();
+if (/^[A-Z0-9]{8}$/.test(from)) open(from); else draw();

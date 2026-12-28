@@ -139,7 +139,7 @@ const secret = () => `<button class="secret" data-a="show" aria-pressed="${ui.sh
 const redo = () => sure('redo', 'Refaire mon pari', 'Toucher encore pour refaire mon pari');
 
 const V = {
-  home: () => hoist(8) + `<div class="in"><h1 tabindex="-1">Paris secrets</h1><p class="dim">Votre partie de Skull King, chacun sur son téléphone.</p>
+  home: () => hoist(8) + `<div class="in"><h1 tabindex="-1">Skull King</h1><p class="dim">Vos paris secrets, chacun sur son téléphone.</p>
 <div style="display:grid;gap:10px;margin-top:26px">${store.get('last') ? btn('resume', 'Reprendre la partie ' + esc(store.get('last'))) : ''}${btn('create', 'Créer une partie', store.get('last') ? '' : 'go')}</div>
 <h2>Rejoindre avec un code</h2><form data-f="code" class="seat"><input id="code" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="8 lettres ou chiffres" aria-label="Code de la partie"><button style="width:auto;padding:8px 16px;font-size:17px">Rejoindre</button></form><p role="status" class="neg">${ui.msg}</p></div>`,
   link: () => `<div class="in"><h1 tabindex="-1">Connexion à la partie ${code}</h1><p class="dim" style="margin-top:12px">${late ? 'La partie ne répond pas. Vérifie le code et ta connexion, et demande à un joueur d’ouvrir la page.' : 'Un instant…'}</p><div class="foot">${btn('leave', 'Retour à l’accueil', 'txt')}</div></div>`,
@@ -251,7 +251,7 @@ const A = {
   leave() { net.forEach(x => x.mq.end()); net.length = 0; code = ''; me = ''; D = {}; resetUi(); history.replaceState(null, '', location.pathname); },
   claim(i) { me = i; persist(); },
   async share() {
-    try { if (navigator.share) { await navigator.share({ title: 'Paris secrets Skull King', url: link() }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    try { if (navigator.share) { await navigator.share({ title: 'Skull King', url: link() }); return; } } catch (e) { if (e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(link()); ui.msg = 'Lien copié'; } catch (e) { ui.msg = link(); }
     draw();
   },
